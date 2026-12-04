@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="FANTASTICFRAMES_OPTIONS" header="FANTASTICFRAMES" category="ADDONS">
+		FantasticFrames_OpenOptions()
+	</Binding>
+	<Binding name="FANTASTICFRAMES_NEXTTHEME" category="ADDONS">
+		FantasticFrames_NextTheme()
+	</Binding>
+</Bindings>

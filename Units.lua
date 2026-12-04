@@ -1,0 +1,579 @@
+-- Fantastic Frames: unit frames (player, target, target of target, focus,
+-- party) and the player's cast bar.
+--
+-- Each unit frame is a SecureUnitButton (left click targets, right click opens
+-- the unit's menu) with a plain content frame on top for the bars and text.
+-- Everything shown is refreshed ten times a second and on the important
+-- events. Values from the game may be secret here: they go straight to
+-- SetValue / SetText, and the sums (percent, colour) are skipped for them.
+
+local _, ns = ...
+local Logic, Skin, Layout = ns.Logic, ns.Skin, ns.Layout
+local Units = {}
+ns.Units = Units
+
+local frames = {} -- [key] = button
+local order = {} -- keys in the order they were made
+
+-- Sizes per shape (the anchor follows)
+local SIZE = {
+	portrait = { 256, 76 },
+	bar = { 256, 40 },
+	focusbar = { 200, 40 },
+	tot = { 124, 36 },
+	partybar = { 184, 42 },
+	partygrid = { 89, 52 },
+}
+
+-- Helpers -----------------------------------------------------------------------
+
+local function ClassColor(unit)
+	local _, class = ns.Try(UnitClass, unit)
+	class = ns.Plain(class)
+	local c = class and (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS or {})[class]
+	if c then return c.r, c.g, c.b end
+end
+
+local function IsPlayerUnit(unit) return ns.Yes(ns.Try(UnitIsPlayer, unit)) end
+local function Hostile(unit) return ns.Yes(ns.Try(UnitCanAttack, "player", unit)) end
+
+local function HealthColor(b, pct)
+	local unit, mode = b.unit, ns.db.healthColor
+	if ns.Yes(ns.Try(UnitIsTapDenied, unit)) then return 0.5, 0.5, 0.5 end
+	if mode == "gradient" and pct then return Logic.Gradient(pct) end
+	if (mode == "class" or b.isParty) and IsPlayerUnit(unit) then
+		local r, g, bl = ClassColor(unit)
+		if r then return r, g, bl end
+	end
+	if Hostile(unit) then return ns.Color("hostile") end
+	return ns.Color("health")
+end
+
+local function PowerColor(unit)
+	local _, token = ns.Try(UnitPowerType, unit)
+	token = ns.Plain(token)
+	if token and token ~= "MANA" and PowerBarColor and PowerBarColor[token] then
+		local c = PowerBarColor[token]
+		return c.r, c.g, c.b
+	end
+	return ns.Color("power")
+end
+
+-- Sets a font string to a value that may be secret
+local function SafeText(fs, v)
+	if not pcall(fs.SetText, fs, v) then fs:SetText("") end
+end
+
+-- Portraits -----------------------------------------------------------------------
+
+-- The level badge: a diamond (neon), a ringed disc (brass, gold) or a square
+local PORTRAIT_SIZE = 60
+
+local function BuildBadge(f, theme)
+	local size = PORTRAIT_SIZE
+	if theme.style == "neon" then
+		local edge = Skin.Diamond(f, theme.border, size * 0.72, "BORDER", 0)
+		edge:SetPoint("CENTER")
+		f.fill = Skin.Diamond(f, "#ffffff", size * 0.66, "BORDER", 1)
+	elseif theme.style == "brass" or theme.style == "gold" then
+		local ring = Skin.Disc(f, theme.border, size, "BORDER", 0)
+		ring:SetPoint("CENTER")
+		local gap = Skin.Disc(f, theme.style == "brass" and theme.border2 or "#0f1228", size - 6, "BORDER", 1)
+		gap:SetPoint("CENTER")
+		f.fill = Skin.Disc(f, "#ffffff", size - 10, "BORDER", 2)
+	else
+		f.fill = Skin.Rect(f, "#ffffff", "BORDER")
+		f.fill:SetSize(size - 4, size - 4)
+	end
+	f.fill:SetPoint("CENTER")
+end
+
+-- A frame around the picture / model, per theme
+local function BuildPictureFrame(f, theme)
+	if theme.style == "neon" then
+		Skin.Border(f, theme.border, 1, -1, "OVERLAY")
+	elseif theme.style == "brass" then
+		Skin.Border(f, theme.border, 2, -2, "OVERLAY")
+	elseif theme.style == "gold" then
+		Skin.Border(f, theme.border, 2, -2, "OVERLAY")
+		Skin.Border(f, theme.border2, 1, -5, "OVERLAY")
+	else
+		Skin.Border(f, theme.border, 1, -1, "OVERLAY")
+	end
+end
+
+local function CreatePortrait(b, size)
+	local p = CreateFrame("Frame", nil, b.content)
+	p:SetSize(size, size)
+	p.badge = CreateFrame("Frame", nil, p)
+	p.badge:SetAllPoints()
+	p.level = Skin.Text(p, "head", 6)
+	p.level:SetPoint("CENTER", 0, 0)
+	p.level:SetJustifyH("CENTER")
+	p.picture = p:CreateTexture(nil, "ARTWORK")
+	p.picture:SetAllPoints()
+	p.frame = CreateFrame("Frame", nil, p)
+	p.frame:SetAllPoints()
+	p.frame:SetFrameLevel(p:GetFrameLevel() + 3)
+	p.model = CreateFrame("PlayerModel", nil, p)
+	p.model:SetAllPoints()
+	b.portrait = p
+end
+
+local function UpdatePortrait(b)
+	local p, kind = b.portrait, ns.db.portrait
+	if not p then return end
+	local shown = b.shape == "portrait" and kind ~= "none"
+	p:SetShown(shown)
+	if not shown then return end
+	local unit = b.unit
+	p.badge:SetShown(kind == "badge")
+	p.level:SetShown(kind == "badge")
+	p.picture:SetShown(kind == "picture")
+	p.model:SetShown(kind == "model")
+	p.frame:SetShown(kind ~= "badge")
+	if kind == "badge" then
+		local deco = Skin.Themed(p.badge, BuildBadge, 0)
+		local r, g, bl
+		if IsPlayerUnit(unit) then r, g, bl = ClassColor(unit) end
+		if not r then
+			if Hostile(unit) then r, g, bl = ns.Color("hostile") else r, g, bl = ns.Color("border") end
+		end
+		deco.fill:SetVertexColor(r, g, bl, 1)
+		local level = ns.Plain(ns.Try(UnitLevel, unit))
+		p.level:SetText(level and (level < 0 and "??" or tostring(level)) or "")
+		p.level:SetTextColor(0.05, 0.05, 0.08)
+		p.level:SetShadowOffset(0, 0)
+	else
+		Skin.Themed(p.frame, BuildPictureFrame, 0)
+		if kind == "picture" and b.portraitDirty then
+			if SetPortraitTexture then pcall(SetPortraitTexture, p.picture, unit) end
+			p.picture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		elseif kind == "model" and b.portraitDirty then
+			pcall(p.model.SetUnit, p.model, unit)
+			pcall(p.model.SetPortraitZoom, p.model, 1)
+		end
+	end
+	b.portraitDirty = false
+end
+
+-- Building a frame ----------------------------------------------------------------
+
+local function OnEnter(self)
+	if not GameTooltip then return end
+	GameTooltip_SetDefaultAnchor(GameTooltip, self)
+	pcall(GameTooltip.SetUnit, GameTooltip, self.unit)
+	GameTooltip:Show()
+end
+
+local function NewUnitFrame(key, unit, anchorName, opts)
+	opts = opts or {}
+	local anchor = Layout.Anchor(anchorName)
+	local b = CreateFrame("Button", "FantasticFrames" .. key, anchor, "SecureUnitButtonTemplate")
+	b:SetAllPoints(anchor)
+	b:SetAttribute("unit", unit)
+	b:SetAttribute("type1", "target")
+	b:SetAttribute("type2", "togglemenu")
+	b:RegisterForClicks("AnyUp")
+	b:SetScript("OnEnter", OnEnter)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	b.unit, b.key, b.anchorName = unit, key, anchorName
+	b.mirror, b.isParty, b.compact = opts.mirror, opts.party, opts.compact
+
+	b.deco = CreateFrame("Frame", nil, b)
+	b.deco:SetAllPoints()
+	b.deco:SetFrameLevel(b:GetFrameLevel() + 1)
+	b.content = CreateFrame("Frame", nil, b)
+	b.content:SetAllPoints()
+	b.content:SetFrameLevel(b:GetFrameLevel() + 4)
+
+	b.name = Skin.Text(b.content, "head", opts.compact and -1 or 1)
+	b.info = Skin.Text(b.content, "body", -2)
+	b.health = Skin.Bar(b.content)
+	b.health:SetFrameLevel(b.content:GetFrameLevel() + 1)
+	b.healthText = Skin.Text(b.health, "body", -1)
+	b.healthText:SetDrawLayer("OVERLAY", 7)
+	b.power = Skin.Bar(b.content)
+	b.power:SetFrameLevel(b.content:GetFrameLevel() + 1)
+	b.extraLeft = Skin.Text(b.content, "body", -2)
+	b.extraRight = Skin.Text(b.content, "body", -2)
+	if opts.portrait then CreatePortrait(b, PORTRAIT_SIZE) end
+	b.portraitDirty = true
+
+	frames[key] = b
+	table.insert(order, key)
+	return b
+end
+
+-- Places the regions for the frame's shape (non-secure regions: any time)
+local function LayoutRegions(b)
+	local m = b.mirror
+	local side, other = m and "RIGHT" or "LEFT", m and "LEFT" or "RIGHT"
+	local sx = m and -1 or 1
+	for _, r in ipairs({ b.name, b.info, b.health, b.healthText, b.power, b.extraLeft, b.extraRight }) do r:ClearAllPoints() end
+	b.name:SetJustifyH(side)
+	b.info:SetJustifyH(other)
+
+	if b.shape == "portrait" then
+		local textLeft = 10
+		if b.portrait then
+			b.portrait:ClearAllPoints()
+			b.portrait:SetPoint(side, b, side, 8 * sx, 0)
+			if ns.db.portrait ~= "none" then textLeft = 76 end
+		end
+		b.name:SetPoint("TOP" .. side, b, "TOP" .. side, textLeft * sx, -8)
+		b.info:SetPoint("TOP" .. other, b, "TOP" .. other, -10 * sx, -10)
+		if m then
+			b.name:SetPoint("LEFT", b.info, "RIGHT", 6, 0)
+		else
+			b.name:SetPoint("RIGHT", b.info, "LEFT", -6, 0)
+		end
+		b.health:SetPoint("TOP" .. side, b, "TOP" .. side, textLeft * sx, -26)
+		b.health:SetPoint("TOP" .. other, b, "TOP" .. other, -10 * sx, -26)
+		b.health:SetHeight(14)
+		b.power:SetPoint("TOPLEFT", b.health, "BOTTOMLEFT", 0, -4)
+		b.power:SetPoint("TOPRIGHT", b.health, "BOTTOMRIGHT", 0, -4)
+		b.power:SetHeight(7)
+		b.extraLeft:SetPoint("TOPLEFT", b.power, "BOTTOMLEFT", 0, -4)
+		b.extraRight:SetPoint("TOPRIGHT", b.power, "BOTTOMRIGHT", 0, -4)
+		b.power:Show()
+	elseif b.shape == "tot" then
+		b.name:SetPoint("TOPLEFT", 8, -5)
+		b.name:SetPoint("TOPRIGHT", -8, -5)
+		b.health:SetPoint("BOTTOMLEFT", 8, 7)
+		b.health:SetPoint("BOTTOMRIGHT", -8, 7)
+		b.health:SetHeight(6)
+		b.power:Hide()
+	elseif b.shape == "partygrid" then
+		b.name:SetPoint("TOPLEFT", 6, -6)
+		b.name:SetPoint("TOPRIGHT", -6, -6)
+		b.info:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -2)
+		b.health:SetPoint("BOTTOMLEFT", 6, 6)
+		b.health:SetPoint("BOTTOMRIGHT", -6, 6)
+		b.health:SetHeight(7)
+		b.power:Hide()
+	else -- bar, partybar
+		b.name:SetPoint("TOPLEFT", 9, -6)
+		b.info:SetPoint("TOPRIGHT", -9, -7)
+		b.name:SetPoint("RIGHT", b.info, "LEFT", -6, 0)
+		b.health:SetPoint("TOPLEFT", 9, -23)
+		b.health:SetPoint("TOPRIGHT", -9, -23)
+		b.health:SetHeight(b.isParty and 8 or 9)
+		b.power:SetPoint("TOPLEFT", b.health, "BOTTOMLEFT", 0, -2)
+		b.power:SetPoint("TOPRIGHT", b.health, "BOTTOMRIGHT", 0, -2)
+		b.power:SetHeight(3)
+		b.power:Show()
+	end
+	b.healthText:SetPoint(other, b.health, other, -4 * sx, 0)
+	b.healthText:SetJustifyH(other)
+	b.healthText:SetShown(b.shape == "portrait")
+	b.extraLeft:SetShown(b.shape == "portrait")
+	b.extraRight:SetShown(b.shape == "portrait")
+end
+
+local function ShapeOf(b)
+	local db = ns.db
+	if b.key == "ToT" then return "tot" end
+	if b.isParty then return db.shape.party == "grid" and "partygrid" or "partybar" end
+	local s = db.shape[b.anchorName] or "bar"
+	if s == "bar" and b.anchorName == "focus" then return "focusbar" end
+	if s == "portrait" and not b.portrait then return "bar" end
+	return s
+end
+
+-- Updating ------------------------------------------------------------------------
+
+local function UpdateTargetExtras(b)
+	local unit = b.unit
+	-- What it's casting
+	local name, _, _, _, endMS = ns.Try(UnitCastingInfo, unit)
+	if not name then name, _, _, _, endMS = ns.Try(UnitChannelInfo, unit) end
+	local cast = ""
+	if name then
+		local ends = ns.Plain(endMS)
+		local left = ends and math.max(0, ends / 1000 - GetTime())
+		cast = left and ("%s %.1fs"):format(ns.Plain(name) or "", left) or name
+	end
+	SafeText(b.extraLeft, cast)
+	Skin.SetColor(b.extraLeft, "accent")
+	-- Your own effects on it, with time left
+	local parts = {}
+	if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+		for i = 1, 20 do
+			local aura = ns.Try(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
+			if not aura then break end
+			local n, ex = ns.Plain(aura.name), ns.Plain(aura.expirationTime)
+			if n then
+				if ex and ex > 0 then
+					parts[#parts + 1] = ("%s %d"):format(n, math.max(0, ex - GetTime()) + 0.5)
+				else
+					parts[#parts + 1] = n
+				end
+			end
+			if #parts >= 3 then break end
+		end
+	end
+	b.extraRight:SetText(table.concat(parts, " · "))
+	Skin.SetColor(b.extraRight, "dim")
+end
+
+local function UpdateFrame(b)
+	if not ns.Yes(b:IsVisible()) then return end
+	local unit = b.unit
+	if not ns.Yes(ns.Try(UnitExists, unit)) then return end
+
+	-- Name and info
+	SafeText(b.name, Skin.Name(ns.Try(UnitName, unit)))
+	local nr, ng, nb
+	if IsPlayerUnit(unit) and (b.isParty or b.key == "ToT" or b.shape ~= "portrait") then nr, ng, nb = ClassColor(unit) end
+	if nr then b.name:SetTextColor(nr, ng, nb) else Skin.SetColor(b.name, "text") end
+
+	local info = ""
+	local level = ns.Plain(ns.Try(UnitLevel, unit))
+	local levelText = level and (level < 0 and "??" or tostring(level)) or ""
+	if b.isParty then
+		local role = ns.Plain(ns.Try(UnitGroupRolesAssigned, unit))
+		info = (role == "TANK" and "Tank") or (role == "HEALER" and "Heal") or ""
+	elseif b.shape == "portrait" then
+		local class = Logic.Classification(ns.Plain(ns.Try(UnitClassification, unit)))
+		if class ~= "" then
+			info = class
+		elseif IsPlayerUnit(unit) then
+			info = ns.Plain(ns.Try(UnitClass, unit)) or ""
+		end
+		if ns.db.portrait ~= "badge" then info = levelText .. (info ~= "" and " · " .. info or "") end
+	elseif b.key ~= "ToT" then
+		info = levelText
+		local class = Logic.Classification(ns.Plain(ns.Try(UnitClassification, unit)))
+		if class ~= "" then info = class .. " " .. info end
+	end
+	b.info:SetText(Skin.Name(info))
+	if info:find("Elite") or info:find("Rare") or info:find("Boss") then Skin.SetColor(b.info, "accent") else Skin.SetColor(b.info, "dim") end
+
+	-- Health
+	local cur, max = ns.Try(UnitHealth, unit), ns.Try(UnitHealthMax, unit)
+	pcall(b.health.SetMinMaxValues, b.health, 0, max or 1)
+	pcall(b.health.SetValue, b.health, cur or 0)
+	local pc, pm = ns.Plain(cur), ns.Plain(max)
+	local pct = (pc and pm) and Logic.Percent(pc, pm) or nil
+	b.health:SetStatusBarColor(HealthColor(b, pct))
+	if not ns.Yes(ns.Try(UnitIsConnected, unit)) and IsPlayerUnit(unit) then
+		b.healthText:SetText("Offline")
+	elseif ns.Yes(ns.Try(UnitIsDeadOrGhost, unit)) then
+		b.healthText:SetText("Dead")
+	elseif pct then
+		b.healthText:SetText(Logic.HealthText(pc, pm, ns.db.healthText))
+	elseif ns.db.healthText ~= "none" then
+		SafeText(b.healthText, AbbreviateNumbers and ns.Try(AbbreviateNumbers, cur) or "")
+	else
+		b.healthText:SetText("")
+	end
+	Skin.SetColor(b.healthText, "text")
+	if b.shape == "bar" or b.shape == "focusbar" then
+		-- (no room for the level: the health text takes its place)
+		SafeText(b.info, b.healthText:GetText())
+		Skin.SetColor(b.info, "text")
+	end
+	if b.isParty and pct then b.info:SetText((info ~= "" and info .. " · " or "") .. pct .. "%") end
+
+	-- Power
+	if b.power:IsShown() then
+		local p, pmax = ns.Try(UnitPower, unit), ns.Try(UnitPowerMax, unit)
+		pcall(b.power.SetMinMaxValues, b.power, 0, pmax or 1)
+		pcall(b.power.SetValue, b.power, p or 0)
+		b.power:SetStatusBarColor(PowerColor(unit))
+	end
+
+	if b.key == "Target" and b.shape == "portrait" then UpdateTargetExtras(b) end
+	UpdatePortrait(b)
+end
+
+-- Restyles one frame for the theme and shape (sizes: out of combat)
+local function Restyle(b)
+	b.shape = ShapeOf(b)
+	Skin.Themed(b.deco, function(f, theme)
+		Skin.Panel(f, theme, b.mirror and theme.style == "neon")
+	end, 0)
+	Skin.StyleBar(b.health)
+	Skin.StyleBar(b.power)
+	LayoutRegions(b)
+	b.portraitDirty = true
+	local size = SIZE[b.shape]
+	if not b.isParty then Layout.SetSize(b.anchorName, size[1], size[2]) end
+end
+
+-- Visibility -----------------------------------------------------------------------
+
+local function SetEnabled(b, on)
+	ns.AfterCombat("vis-" .. b.key, function()
+		local want = on and true or false
+		if b.ffEnabled == want then return end
+		b.ffEnabled = want
+		if b.isParty then
+			if want then
+				RegisterStateDriver(b, "visibility", ("[group:raid]hide;[@%s,exists]show;hide"):format(b.unit))
+			else
+				UnregisterStateDriver(b, "visibility")
+				b:Hide()
+			end
+		elseif b.key == "Player" then
+			b:SetShown(want)
+		elseif want then
+			RegisterUnitWatch(b)
+		else
+			UnregisterUnitWatch(b)
+			b:Hide()
+		end
+	end)
+end
+
+-- Party layout: a column of bars, or a 2 x 2 grid
+local function LayoutParty()
+	ns.AfterCombat("party-layout", function()
+		local grid = ns.db.shape.party == "grid"
+		local size = grid and SIZE.partygrid or SIZE.partybar
+		local anchor = Layout.Anchor("party")
+		for i = 1, 4 do
+			local b = frames["Party" .. i]
+			b:ClearAllPoints()
+			b:SetSize(size[1], size[2])
+			if grid then
+				b:SetPoint("TOPLEFT", anchor, "TOPLEFT", ((i - 1) % 2) * (size[1] + 6), -math.floor((i - 1) / 2) * (size[2] + 6))
+			else
+				b:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -(i - 1) * (size[2] + 6))
+			end
+		end
+		if grid then
+			anchor:SetSize(size[1] * 2 + 6, size[2] * 2 + 6)
+		else
+			anchor:SetSize(size[1], size[2] * 4 + 18)
+		end
+	end)
+end
+
+-- Player cast bar ------------------------------------------------------------------
+
+local cast
+
+local function BuildCastBar()
+	local anchor = Layout.Anchor("castbar")
+	cast = CreateFrame("Frame", "FantasticFramesCastBar", anchor)
+	cast:SetAllPoints()
+	cast.label = Skin.Text(cast, "head", -1)
+	cast.label:SetPoint("TOPLEFT", 0, 0)
+	cast.time = Skin.Text(cast, "body", -1)
+	cast.time:SetPoint("TOPRIGHT", 0, 0)
+	cast.bar = Skin.Bar(cast, 8)
+	cast.bar:SetPoint("BOTTOMLEFT")
+	cast.bar:SetPoint("BOTTOMRIGHT")
+	cast:SetAlpha(0)
+end
+
+local function UpdateCast()
+	if not cast then return end
+	if not ns.db.show.castbar then
+		cast:Hide()
+		return
+	end
+	cast:Show()
+	local name, _, _, startMS, endMS = ns.Try(UnitCastingInfo, "player")
+	local channel = false
+	if not name then
+		name, _, _, startMS, endMS = ns.Try(UnitChannelInfo, "player")
+		channel = name ~= nil
+	end
+	if not name then
+		cast:SetAlpha(math.max(0, (ns.Plain(cast:GetAlpha()) or 0) - 0.15))
+		return
+	end
+	cast:SetAlpha(1)
+	SafeText(cast.label, Skin.Name(name))
+	Skin.SetColor(cast.label, "accent")
+	Skin.SetColor(cast.time, "accent")
+	cast.bar:SetStatusBarColor(ns.Color("cast"))
+	local s, e = ns.Plain(startMS), ns.Plain(endMS)
+	if s and e and e > s then
+		local now = GetTime() * 1000
+		local done = Logic.Clamp((now - s) / (e - s), 0, 1)
+		if channel then done = 1 - done end
+		cast.bar:SetMinMaxValues(0, 1)
+		cast.bar:SetValue(done)
+		cast.time:SetText(("%.1f / %.1f"):format(math.max(0, (now - s) / 1000), (e - s) / 1000))
+	else
+		cast.bar:SetMinMaxValues(0, 1)
+		cast.bar:SetValue(1)
+		cast.time:SetText("")
+	end
+end
+
+-- Setup -------------------------------------------------------------------------------
+
+ns.OnLogin(function()
+	NewUnitFrame("Player", "player", "player", { portrait = true })
+	NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true })
+	NewUnitFrame("ToT", "targettarget", "tot", { compact = true })
+	NewUnitFrame("Focus", "focus", "focus", { portrait = true })
+	for i = 1, 4 do
+		NewUnitFrame("Party" .. i, "party" .. i, "party", { party = true, compact = true })
+	end
+	BuildCastBar()
+end)
+
+local SHOW_KEY = { Player = "player", Target = "target", ToT = "tot", Focus = "focus" }
+
+local function RefreshAll()
+	Skin.ApplyFonts()
+	for _, key in ipairs(order) do
+		local b = frames[key]
+		Restyle(b)
+		local showKey = b.isParty and "party" or SHOW_KEY[key]
+		SetEnabled(b, ns.db.show[showKey])
+		Layout.Anchor(b.anchorName).ffEnabled = ns.db.show[showKey] and true or false
+		UpdateFrame(b)
+	end
+	LayoutParty()
+	if cast then
+		Skin.StyleBar(cast.bar)
+		Layout.Anchor("castbar").ffEnabled = ns.db.show.castbar
+	end
+end
+ns.OnRefresh(RefreshAll)
+
+local function UpdateAll()
+	for _, key in ipairs(order) do UpdateFrame(frames[key]) end
+end
+
+ns.Every(0.1, function()
+	UpdateAll()
+	UpdateCast()
+end)
+
+local function Dirty(key)
+	local b = frames[key]
+	if b then
+		b.portraitDirty = true
+		UpdateFrame(b)
+	end
+end
+
+ns.On("PLAYER_TARGET_CHANGED", function()
+	Dirty("Target")
+	Dirty("ToT")
+end)
+ns.On("PLAYER_FOCUS_CHANGED", function() Dirty("Focus") end)
+ns.On("UNIT_TARGET", function(unit)
+	if unit == "target" then Dirty("ToT") end
+end)
+ns.On("GROUP_ROSTER_UPDATE", function()
+	for i = 1, 4 do Dirty("Party" .. i) end
+end)
+ns.On("UNIT_PORTRAIT_UPDATE", function(unit)
+	for _, key in ipairs(order) do
+		if frames[key].unit == unit then Dirty(key) end
+	end
+end)
+ns.On("PLAYER_ENTERING_WORLD", function()
+	for _, key in ipairs(order) do frames[key].portraitDirty = true end
+end)
+
+function Units.Frame(key) return frames[key] end

@@ -1,0 +1,23 @@
+# Changelog
+
+## Unreleased
+
+First version.
+
+- Four themes (Cyberpunk, Steampunk, Fantasy, Simple), switchable any time with `/ff theme` or the options.
+- Unit frames: player, target, target of target, focus and party (bars or a 2 x 2 grid), plus a cast bar and an experience bar.
+- The minimap is moved to the bottom centre, and chat sits in a themed frame.
+- Controller (Gamepad UI): the crossbar is redrawn with the set in use large and the other sets small and dim.
+- Keyboard: the same layout, with Shift, Ctrl and Alt switching the set.
+- `/ff move` to drag everything; `/ff blizzard` to bring the game's frames back.
+- Embellishments: optional art for each theme (circuit traces, brass pipes and an experience gauge, gold wings, thin dividers).
+- A background band across the bottom of the screen, in the theme's colours or dark, with its own opacity.
+- Jump, Interact and Cancel show an icon on the crossbar.
+- The shapeshift wheel (L1 + L2) still shows while you hold it.
+- The controller hints (top left) in the theme, changing as you hold the shoulders and triggers, or the game's own, or hidden.
+- An optional themed frame around your buffs and debuffs.
+- Tooltips in the theme (can be turned off).
+- Names and guilds above characters' heads in the theme's font (from your next login; can be turned off).
+- The options page scrolls.
+- A compact layout: everything centred, the chat beside the action bar (`/ff layout compact`).
+- Other addons' minimap buttons stay where you put them after a reload.

@@ -1,0 +1,30 @@
+## Interface: 16001
+## Title: Fantastic Frames
+## Notes: A complete interface: unit frames, minimap, chat and a crossbar, in four themes. For controller or keyboard. /ff
+## Version: @project-version@
+## Author: Whirka
+## IconTexture: Interface\Icons\INV_Misc_Gear_08
+## Category: Unit Frames
+## SavedVariables: FantasticFramesDB
+## X-Curse-Project-ID: 1851619
+## X-Website: https://github.com/whirka/WoW-FantasticFrames
+
+Defaults.lua
+Logic.lua
+Themes.lua
+Core.lua
+Skin.lua
+Layout.lua
+Blizzard.lua
+Units.lua
+Minimap.lua
+Chat.lua
+Slots.lua
+Crossbar.lua
+KeyBars.lua
+Extras.lua
+Embellish.lua
+Legend.lua
+Buffs.lua
+Tooltips.lua
+Options.lua
