@@ -73,6 +73,12 @@ describe("the crossbar", function()
 		assert.equals(3, Logic.Layer(true, true))
 		assert.equals(9, Logic.UnitSlot(1, 1))
 		assert.equals(32, Logic.UnitSlot(3, 8))
+		-- forms: eight slots each from 265 (cat 1, ... 5); none outside a form
+		assert.equals(265, Logic.FormSlot(1, 1))
+		assert.equals(280, Logic.FormSlot(2, 8))
+		assert.is_nil(Logic.FormSlot(0, 1))
+		assert.is_nil(Logic.FormSlot(6, 1))
+		assert.is_nil(Logic.FormSlot(nil, 1))
 	end)
 
 	it("keeps L2 left and R2 right in the small sets, Base taking the active one's place", function()

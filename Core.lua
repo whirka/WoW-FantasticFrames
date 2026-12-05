@@ -278,6 +278,9 @@ SlashCmdList.FANTASTICFRAMES = function(msg)
 	elseif cmd == "status" or cmd == "debug" then
 		if ns.Status then ns.Status() end
 		return
+	elseif cmd == "dump" then
+		if ns.Crossbar and ns.Crossbar.Dump then ns.Crossbar.Dump() end
+		return
 	elseif cmd == "reset" then
 		FantasticFramesDB = Logic.FillDefaults({ log = db.log }, ns.DEFAULTS)
 		ns.db = FantasticFramesDB

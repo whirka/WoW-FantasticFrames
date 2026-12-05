@@ -13,6 +13,8 @@ First version.
 - Embellishments: optional art for each theme (circuit traces, brass pipes and an experience gauge, gold wings, thin dividers).
 - A background band across the bottom of the screen, in the theme's colours or dark, with its own opacity.
 - Jump, Interact and Cancel show an icon on the crossbar.
+- In a form or stance (cat, bear...), the crossbar shows that form's abilities.
+- Combo points above the target frame.
 - The shapeshift wheel (L1 + L2) still shows while you hold it.
 - The controller hints (top left) in the theme, changing as you hold the shoulders and triggers, or the game's own, or hidden.
 - An optional themed frame around your buffs and debuffs.

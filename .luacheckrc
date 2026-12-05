@@ -58,6 +58,7 @@ read_globals = {
 	-- Actions
 	"HasAction", "GetActionTexture", "GetActionCooldown", "GetActionCount", "IsUsableAction",
 	"IsActionInRange", "IsConsumableAction", "IsStackableAction", "GetActionBarPage", "GetBonusBarOffset",
+	"GetActionInfo", "GetShapeshiftForm", "GetComboPoints",
 
 	-- Units
 	"UnitExists", "UnitName", "UnitClass", "UnitLevel", "UnitClassification", "UnitIsPlayer",

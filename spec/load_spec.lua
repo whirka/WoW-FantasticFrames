@@ -320,6 +320,24 @@ describe("loading the addon", function()
 		tick(0.05)
 		assert.equals(0, env.GamepadMainActionBarFrame:GetAlpha())
 		assert.equals(1, env.FantasticFramesCrossbar:GetAlpha())
+		-- a form: the set whose game buttons hold the form's slots swaps to them
+		assert.truthy(ns.Crossbar.Status():find("no form"))
+		env.GetBonusBarOffset = function() return 1 end
+		assert.truthy(ns.Crossbar.Status():find("R2 assumed"))
+		-- the game's buttons, read if the stance bar isn't there
+		local button = { action = 266 }
+		env.GamepadMainActionBarFramePageUnitLeftCenteredAnchorLeftBar = {
+			GetChildren = function() return button end,
+		}
+		function button.GetChildren() end
+		assert.truthy(ns.Crossbar.Status():find("swaps L2"))
+		-- the stance bar, moved under a set's anchor while a form is up
+		local anchor = { GetName = function() return "GamepadMainActionBarFramePageUnitBottomCenteredAnchor" end }
+		env.GamepadMainActionBarFramePageUnitTopCenteredAnchorStanceBar = {
+			isOverrideBarActive = true, GetParent = function() return anchor end,
+		}
+		assert.truthy(ns.Crossbar.Status():find("swaps L2%+R2"))
+		env.GetBonusBarOffset = function() return 0 end
 		-- the button legend: read top to bottom, ours shown and the game's faded
 		local lines = ns.Legend.Read(env.GamepadPersistentInputLegend)
 		assert.equals(2, #lines)
@@ -370,6 +388,23 @@ describe("loading the addon", function()
 		env.SlashCmdList.FANTASTICFRAMES("theme steampunk") -- (round now: placed again)
 		assert.equals(4, #placed)
 		assert.truthy(ns)
+		noErrors()
+	end)
+
+	it("shows combo points on the target frame, only while you have some", function()
+		local ns = loadAll()
+		local target = ns.Units.Frame("Target")
+		local combo = 0
+		env.GetComboPoints = function() return combo end
+		target:Show()
+		tick(0.2)
+		assert.is_false(target.combo:IsShown())
+		combo = 3
+		for _, name in ipairs(ns.THEME_ORDER) do
+			env.SlashCmdList.FANTASTICFRAMES("theme " .. name)
+			tick(0.2)
+			assert.is_true(target.combo:IsShown())
+		end
 		noErrors()
 	end)
 

@@ -199,6 +199,13 @@ local function NewUnitFrame(key, unit, anchorName, opts)
 	b.extraRight = Skin.Text(b.content, "body", -2)
 	if opts.portrait then CreatePortrait(b, PORTRAIT_SIZE) end
 	b.portraitDirty = true
+	if opts.combo then
+		b.combo = CreateFrame("Frame", nil, b)
+		b.combo:SetSize(5 * 16, 16)
+		b.combo:SetPoint("BOTTOM", b, "TOP", 0, 3)
+		b.combo:SetFrameLevel(b:GetFrameLevel() + 6)
+		b.combo:Hide()
+	end
 
 	frames[key] = b
 	table.insert(order, key)
@@ -317,6 +324,59 @@ local function UpdateTargetExtras(b)
 	Skin.SetColor(b.extraRight, "dim")
 end
 
+-- Combo points ---------------------------------------------------------------------
+-- Five sockets along the target frame's top edge, filled as you build combo
+-- points (rogues, druids in cat form); shown only while you have some.
+
+local COMBO_MAX = 5
+
+local function BuildCombo(f, theme)
+	local size = ({ brass = 11, gold = 10 })[theme.style] or 9
+	local gap = size + 5
+	local fill = theme.gem or theme.accent
+	f.pips = {}
+	for i = 1, COMBO_MAX do
+		local x = (i - (COMBO_MAX + 1) / 2) * gap
+		local socket, dot
+		if theme.style == "brass" then
+			socket = Skin.Disc(f, theme.border2 or theme.border, size + 4, "BORDER", 0)
+			dot = Skin.Disc(f, fill, size, "ARTWORK", 0)
+		elseif theme.style == "gold" then
+			socket = Skin.Diamond(f, theme.border, size + 3, "BORDER", 0)
+			dot = Skin.Diamond(f, fill, size - 1, "ARTWORK", 0)
+		else
+			socket = Skin.Rect(f, theme.border, "BORDER", 0)
+			socket:SetSize(size + 2, size + 2)
+			local hole = Skin.Rect(f, theme.bg or "#000000", "BORDER", 1)
+			hole:SetSize(size, size)
+			hole:SetPoint("CENTER", f, "BOTTOM", x, size / 2 + 1)
+			dot = Skin.Rect(f, fill, "ARTWORK", 0)
+			dot:SetSize(size - 2, size - 2)
+		end
+		socket:SetPoint("CENTER", f, "BOTTOM", x, size / 2 + 1)
+		dot:SetPoint("CENTER", f, "BOTTOM", x, size / 2 + 1)
+		f.pips[i] = dot
+	end
+end
+
+local function ComboPoints()
+	local n = ns.Plain(ns.Try(GetComboPoints, "player", "target"))
+	if type(n) ~= "number" then
+		n = ns.Plain(ns.Try(UnitPower, "player", 4)) -- (Enum.PowerType.ComboPoints)
+	end
+	return type(n) == "number" and n or 0
+end
+
+local function UpdateCombo(b)
+	local holder = b.combo
+	if not holder then return end
+	local n = ComboPoints()
+	holder:SetShown(n > 0)
+	if n <= 0 then return end
+	local f = Skin.Themed(holder, BuildCombo, 0)
+	for i, dot in ipairs(f.pips or {}) do dot:SetAlpha(i <= n and 1 or 0) end
+end
+
 local function UpdateFrame(b)
 	if not ns.Yes(b:IsVisible()) then return end
 	local unit = b.unit
@@ -385,6 +445,7 @@ local function UpdateFrame(b)
 	end
 
 	if b.key == "Target" and b.shape == "portrait" then UpdateTargetExtras(b) end
+	if b.key == "Target" then UpdateCombo(b) end
 	UpdatePortrait(b)
 end
 
@@ -510,7 +571,7 @@ end
 
 ns.OnLogin(function()
 	NewUnitFrame("Player", "player", "player", { portrait = true })
-	NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true })
+	NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true })
 	NewUnitFrame("ToT", "targettarget", "tot", { compact = true })
 	NewUnitFrame("Focus", "focus", "focus", { portrait = true })
 	for i = 1, 4 do

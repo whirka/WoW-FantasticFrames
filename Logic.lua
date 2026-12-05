@@ -130,6 +130,15 @@ end
 -- The page unit slot (1-32) of slot n (1-8) on a layer
 function Logic.UnitSlot(layer, n) return layer * 8 + n end
 
+-- In a form or stance (GetBonusBarOffset 1-5), the crossbar's paged set runs
+-- the form's own slots instead: eight per form from 265 (as ConsolePort's
+-- build for this client lays them out). nil outside a form.
+Logic.FORM_FIRST, Logic.FORM_COUNT = 265, 5
+function Logic.FormSlot(offset, n)
+	if type(offset) ~= "number" or offset < 1 or offset > Logic.FORM_COUNT then return nil end
+	return Logic.FORM_FIRST + (offset - 1) * 8 + n - 1
+end
+
 -- The small sets, left to right: L2 (left trigger) on the left, R2 on the
 -- right, L2+R2 in the middle; the active one's place is taken by Base.
 function Logic.MiniOrder(active)

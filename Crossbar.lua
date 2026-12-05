@@ -29,6 +29,7 @@ local slotOf = {} -- ["dpad-up"] = n (1-8), from the bindings
 local keyOf = {} -- [n] = pad key
 local layer = 0
 local triggerMethod = "none"
+local formLayer -- the set the current form or stance swaps (see FindFormLayer), or nil
 
 -- The game's crossbar -------------------------------------------------------------
 
@@ -53,8 +54,80 @@ local function Storage(page, lay, n)
 		local ok, bindable = pcall(util.IsBindablePageUnitSlotID, unitSlot)
 		if ok and bindable == false then return nil, true end
 	end
+	if lay == formLayer then
+		local slot = Logic.FormSlot(ns.Plain(ns.Try(GetBonusBarOffset)), n)
+		if slot then return slot end
+	end
 	local ok, storage = pcall(util.GetGamepadStorageSlotIndexFromPageAndPageUnitSlotID, page, unitSlot)
 	if ok and type(storage) == "number" then return storage end
+end
+
+-- Forms and stances --------------------------------------------------------------
+--
+-- In a form (cat, bear...) or stance, the game's crossbar swaps one set's
+-- slots for the form's own (Logic.FormSlot), but GetGamepadStorageSlot...
+-- still names the no-form slots. Which set swaps is read from the game's
+-- own crossbar buttons: the set whose buttons hold the form's slots. If
+-- none can be read, the set used alone (Base) is assumed.
+
+local BAR_NAMES = {
+	[0] = "TopCenteredAnchorTopBar", "LeftCenteredAnchorLeftBar",
+	"RightCenteredAnchorRightBar", "BottomCenteredAnchorBottomBar",
+}
+
+local formMethod = "no form"
+
+-- Adds the action slots of the buttons under frame to set (a few levels down)
+local function CollectActions(frame, set, depth)
+	if type(frame) ~= "table" or not frame.GetChildren or depth > 3 then return end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		local action = ns.Plain(child.action)
+		if type(action) ~= "number" and child.GetAttribute then
+			action = ns.Plain(ns.Try(child.GetAttribute, child, "action"))
+		end
+		action = tonumber(action)
+		if action then set[action] = true end
+		CollectActions(child, set, depth + 1)
+	end
+end
+
+-- The game's Stance Bar takes one set's place in a form (seen: R2's), moved
+-- under that set's anchor and marked isOverrideBarActive
+local ANCHOR_LAYERS = { Top = 0, Left = 1, Right = 2, Bottom = 3 }
+
+local function StanceBarLayer()
+	local stance = _G.GamepadMainActionBarFramePageUnitTopCenteredAnchorStanceBar
+	if type(stance) ~= "table" or not ns.Yes(stance.isOverrideBarActive) then return nil end
+	local parent = ns.Try(stance.GetParent, stance)
+	local name = parent and ns.Plain(ns.Try(parent.GetName, parent))
+	local side = type(name) == "string" and name:match("(%u%l+)CenteredAnchor$")
+	return side and ANCHOR_LAYERS[side]
+end
+
+local function FindFormLayer()
+	local offset = ns.Plain(ns.Try(GetBonusBarOffset)) or 0
+	local first = Logic.FormSlot(offset, 1)
+	if not first then
+		formLayer, formMethod = nil, "no form"
+		return
+	end
+	local lay = StanceBarLayer()
+	if lay then
+		formLayer, formMethod = lay, "form " .. offset .. ", from the game's stance bar"
+		return
+	end
+	for l = 0, 3 do
+		local set = {}
+		CollectActions(_G["GamepadMainActionBarFramePageUnit" .. BAR_NAMES[l]], set, 1)
+		for n = 0, 7 do
+			if set[first + n] then
+				formLayer, formMethod = l, "form " .. offset .. ", read from the game's buttons"
+				return
+			end
+		end
+	end
+	formLayer = 2 -- (where the game put it when this was written)
+	formMethod = "form " .. offset .. ", stance bar not found: R2 assumed"
 end
 
 -- Which pad key fires each of the 8 slots (GAMEPADACTIONBUTTON1-8)
@@ -213,6 +286,7 @@ end
 -- Fills in every slot for the current page and layer
 function Crossbar.Update()
 	if not (bar and bar:IsShown()) then return end
+	FindFormLayer()
 	local page = Page()
 	for pos, s in pairs(big) do
 		local n = slotOf[pos]
@@ -241,9 +315,57 @@ end
 
 function Crossbar.Status()
 	local l2, r2 = Triggers()
-	return ("crossbar: game's crossbar %s, page %s, layer %s (L2 %s, R2 %s, read by %s)"):format(
+	FindFormLayer()
+	return ("crossbar: game's crossbar %s, page %s, layer %s (L2 %s, R2 %s, read by %s); %s%s"):format(
 		Util() and "found" or "|cffff6666missing|r", tostring(Page()), Logic.LAYER_NAMES[layer],
-		tostring(l2), tostring(r2), triggerMethod)
+		tostring(l2), tostring(r2), triggerMethod, formMethod,
+		formLayer and (", swaps " .. Logic.LAYER_NAMES[formLayer]) or "")
+end
+
+-- /ff dump: what the game's crossbar bars and buttons hold, saved to the
+-- log (read after a /reload) to find where a form's actions live
+local function Describe(f)
+	local parts = {}
+	local name = ns.Plain(ns.Try(f.GetName, f))
+	parts[#parts + 1] = tostring(name or "?") .. " [" .. tostring(ns.Plain(ns.Try(f.GetObjectType, f))) .. "]"
+	for k, v in pairs(f) do
+		local t = type(v)
+		if type(k) == "string" and k ~= "__index" and (t == "number" or t == "string" or t == "boolean") and not ns.IsSecret(v) then
+			parts[#parts + 1] = k .. "=" .. tostring(v)
+		end
+	end
+	for _, attr in ipairs({ "action", "actionpage", "type", "slot" }) do
+		local v = ns.Plain(ns.Try(f.GetAttribute, f, attr))
+		if v ~= nil then parts[#parts + 1] = "@" .. attr .. "=" .. tostring(v) end
+	end
+	local action = tonumber(ns.Plain(f.action)) or tonumber(ns.Plain(ns.Try(f.GetAttribute, f, "action")))
+	if action then
+		local kind, id = ns.Try(GetActionInfo, action)
+		parts[#parts + 1] = ("-> %s %s"):format(tostring(ns.Plain(kind)), tostring(ns.Plain(id)))
+	end
+	return table.concat(parts, " ")
+end
+
+local function DumpFrame(f, depth, count)
+	if type(f) ~= "table" or depth > 4 or count[1] > 120 then return end
+	count[1] = count[1] + 1
+	ns.Log("%s%s", ("  "):rep(depth), Describe(f))
+	if f.GetChildren then
+		for _, child in ipairs({ f:GetChildren() }) do DumpFrame(child, depth + 1, count) end
+	end
+end
+
+function Crossbar.Dump()
+	local offset = ns.Plain(ns.Try(GetBonusBarOffset))
+	ns.Log("dump: bonus offset %s, form %s, page %s", tostring(offset),
+		tostring(ns.Plain(ns.Try(GetShapeshiftForm))), tostring(Page()))
+	local count = { 0 }
+	DumpFrame(_G.GamepadMainActionBarFrame, 0, count)
+	for slot = Logic.FORM_FIRST, Logic.FORM_FIRST + 8 * Logic.FORM_COUNT - 1 do
+		local kind, id = ns.Try(GetActionInfo, slot)
+		if ns.Plain(kind) then ns.Log("slot %d: %s %s", slot, tostring(ns.Plain(kind)), tostring(ns.Plain(id))) end
+	end
+	ns.Print("crossbar written to the log (%d frames). /reload, then tell Claude.", count[1])
 end
 
 ns.OnLogin(Build)
@@ -268,6 +390,6 @@ ns.On("UPDATE_BINDINGS", function()
 	ReadBindings()
 	Crossbar.Update()
 end)
-for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "ACTIONBAR_UPDATE_COOLDOWN" }) do
+for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "ACTIONBAR_UPDATE_COOLDOWN" }) do
 	ns.On(e, function() Crossbar.Update() end)
 end
