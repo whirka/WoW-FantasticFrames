@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2-beta
+
+- Incoming heals show on the health bars as a lighter stretch past the health, with the amount ("+2.5K") beside the health text.
+- Druids see their mana under the player frame's power bar while in cat or bear form, in a blue that suits each theme.
+- Both can be turned off under Options > Show.
+
 ## 0.1.1-beta
 
 - While you cast a spell, its button fills with a sweep in the theme's colour over the cast time.

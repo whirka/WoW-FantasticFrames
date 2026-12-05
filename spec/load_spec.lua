@@ -459,6 +459,30 @@ describe("loading the addon", function()
 		noErrors()
 	end)
 
+	it("shows incoming heals, and a druid's mana while in a form", function()
+		local heals, ptype = 0, 0
+		env.UnitGetIncomingHeals = function() return heals end
+		env.UnitPowerType = function() return ptype, ptype == 3 and "ENERGY" or "MANA" end
+		local ns = loadAll()
+		local player = ns.Units.Frame("Player")
+		player:Show()
+		tick(0.2)
+		assert.is_false(player.heal:IsShown())
+		assert.is_false(player.mana:IsShown())
+		heals, ptype = 2500, 3
+		tick(0.2)
+		assert.is_true(player.heal:IsShown())
+		assert.truthy(player.healthText:GetText():find("+2", 1, true))
+		assert.is_true(player.mana:IsShown())
+		env.FantasticFramesDB.show.mana = false
+		env.FantasticFramesDB.show.heals = false
+		ns.Refresh()
+		tick(0.2)
+		assert.is_false(player.mana:IsShown())
+		assert.is_false(player.heal:IsShown())
+		noErrors()
+	end)
+
 	it("times the cooldown sweep itself when the game's numbers are secret", function()
 		local secret = {}
 		env.issecretvalue = function(v) return v == secret end

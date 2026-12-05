@@ -213,6 +213,7 @@ local SHOW = {
 	{ "stancebar", "Stance bar (keyboard)" }, { "castbar", "Cast bar" }, { "minimap", "Minimap at the bottom (/reload)" },
 	{ "chat", "Chat in a frame (/reload to undo)" }, { "actionbar", "Action bar" }, { "xpbar", "Experience bar" },
 	{ "buffs", "Frame around your buffs" }, { "tooltips", "Tooltips in the theme" },
+	{ "heals", "Incoming heals on health bars" }, { "mana", "Druid mana in forms" },
 }
 for _, s in ipairs(SHOW) do
 	Check(s[2], nil, function() return db().show[s[1]] end, function(v) db().show[s[1]] = v end)

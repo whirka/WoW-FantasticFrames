@@ -191,10 +191,31 @@ local function NewUnitFrame(key, unit, anchorName, opts)
 	b.info = Skin.Text(b.content, "body", -2)
 	b.health = Skin.Bar(b.content)
 	b.health:SetFrameLevel(b.content:GetFrameLevel() + 1)
-	b.healthText = Skin.Text(b.health, "body", -1)
+	-- Incoming heals: a lighter bar starting where the health ends, clipped
+	-- to the health bar (anchored, so a secret health value still places it)
+	b.healClip = CreateFrame("Frame", nil, b.health)
+	b.healClip:SetAllPoints(b.health)
+	b.healClip:SetFrameLevel(b.health:GetFrameLevel() + 1)
+	pcall(b.healClip.SetClipsChildren, b.healClip, true)
+	b.heal = CreateFrame("StatusBar", nil, b.healClip)
+	b.heal:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+	b.heal:SetPoint("TOPLEFT", b.health:GetStatusBarTexture(), "TOPRIGHT")
+	b.heal:SetPoint("BOTTOMLEFT", b.health:GetStatusBarTexture(), "BOTTOMRIGHT")
+	b.heal:SetWidth(1)
+	b.heal:Hide()
+	b.healthTop = CreateFrame("Frame", nil, b.health)
+	b.healthTop:SetAllPoints(b.health)
+	b.healthTop:SetFrameLevel(b.health:GetFrameLevel() + 2)
+	b.healthText = Skin.Text(b.healthTop, "body", -1)
 	b.healthText:SetDrawLayer("OVERLAY", 7)
 	b.power = Skin.Bar(b.content)
 	b.power:SetFrameLevel(b.content:GetFrameLevel() + 1)
+	if opts.mana then
+		-- A druid's mana, under the power bar while a form uses rage or energy
+		b.mana = Skin.Bar(b.content)
+		b.mana:SetFrameLevel(b.content:GetFrameLevel() + 1)
+		b.mana:Hide()
+	end
 	b.extraLeft = Skin.Text(b.content, "body", -2)
 	b.extraRight = Skin.Text(b.content, "body", -2)
 	if opts.portrait then CreatePortrait(b, PORTRAIT_SIZE) end
@@ -220,6 +241,22 @@ local function LayoutRegions(b)
 	for _, r in ipairs({ b.name, b.info, b.health, b.healthText, b.power, b.extraLeft, b.extraRight }) do r:ClearAllPoints() end
 	b.name:SetJustifyH(side)
 	b.info:SetJustifyH(other)
+	-- (room for the druid mana bar: decided by the setting and class, not the form)
+	local _, classToken = ns.Try(UnitClass, "player")
+	b.manaRoom = (b.mana ~= nil and ns.db.show.mana and (b.shape == "portrait" or b.shape == "bar")
+		and ns.Plain(classToken) == "DRUID") and true or false
+	if b.mana then
+		b.mana:ClearAllPoints()
+		if b.manaRoom then
+			local gap, h = 3, 4
+			if b.shape == "bar" then gap, h = 1, 2 end
+			b.mana:SetPoint("TOPLEFT", b.power, "BOTTOMLEFT", 0, -gap)
+			b.mana:SetPoint("TOPRIGHT", b.power, "BOTTOMRIGHT", 0, -gap)
+			b.mana:SetHeight(h)
+		else
+			b.mana:Hide()
+		end
+	end
 
 	if b.shape == "portrait" then
 		local textLeft = 10
@@ -263,8 +300,9 @@ local function LayoutRegions(b)
 		b.name:SetPoint("TOPLEFT", 9, -6)
 		b.info:SetPoint("TOPRIGHT", -9, -7)
 		b.name:SetPoint("RIGHT", b.info, "LEFT", -6, 0)
-		b.health:SetPoint("TOPLEFT", 9, -23)
-		b.health:SetPoint("TOPRIGHT", -9, -23)
+		local top = b.manaRoom and -21 or -23
+		b.health:SetPoint("TOPLEFT", 9, top)
+		b.health:SetPoint("TOPRIGHT", -9, top)
 		b.health:SetHeight(b.isParty and 8 or 9)
 		b.power:SetPoint("TOPLEFT", b.health, "BOTTOMLEFT", 0, -2)
 		b.power:SetPoint("TOPRIGHT", b.health, "BOTTOMRIGHT", 0, -2)
@@ -429,6 +467,23 @@ local function UpdateFrame(b)
 		b.healthText:SetText("")
 	end
 	Skin.SetColor(b.healthText, "text")
+
+	-- Incoming heals (yours and others'), from where the health ends
+	local incoming = ns.db.show.heals and ns.Try(UnitGetIncomingHeals, unit) or nil
+	local inc = ns.Plain(incoming)
+	local healOn = (ns.db.show.heals and (ns.IsSecret(incoming) or (inc and inc > 0))) and true or false
+	b.heal:SetShown(healOn)
+	if healOn then
+		local w = ns.Plain(b.health:GetWidth())
+		if w and w > 0 then b.heal:SetWidth(w) end
+		pcall(b.heal.SetMinMaxValues, b.heal, 0, max or 1)
+		pcall(b.heal.SetValue, b.heal, incoming)
+		local r, g, bl = HealthColor(b, pct)
+		b.heal:SetStatusBarColor(math.min(1, r + 0.35), math.min(1, g + 0.35), math.min(1, bl + 0.35), 0.6)
+		if inc and pct and ns.db.healthText ~= "none" then
+			b.healthText:SetText(b.healthText:GetText() .. "  |cff7dff9a+" .. Logic.ShortNumber(inc) .. "|r")
+		end
+	end
 	if b.shape == "bar" or b.shape == "focusbar" then
 		-- (no room for the level: the health text takes its place)
 		SafeText(b.info, b.healthText:GetText())
@@ -442,6 +497,17 @@ local function UpdateFrame(b)
 		pcall(b.power.SetMinMaxValues, b.power, 0, pmax or 1)
 		pcall(b.power.SetValue, b.power, p or 0)
 		b.power:SetStatusBarColor(PowerColor(unit))
+	end
+	if b.mana then
+		-- (only while the form's power isn't mana: in caster form the power bar is mana)
+		local ptype = ns.Plain(ns.Try(UnitPowerType, unit))
+		local on = b.manaRoom and ptype ~= nil and ptype ~= 0
+		b.mana:SetShown(on and true or false)
+		if on then
+			pcall(b.mana.SetMinMaxValues, b.mana, 0, ns.Try(UnitPowerMax, unit, 0) or 1)
+			pcall(b.mana.SetValue, b.mana, ns.Try(UnitPower, unit, 0) or 0)
+			b.mana:SetStatusBarColor(ns.Color("mana")) -- (always a blue, whatever the theme's power colour)
+		end
 	end
 
 	if b.key == "Target" and b.shape == "portrait" then UpdateTargetExtras(b) end
@@ -457,6 +523,7 @@ local function Restyle(b)
 	end, 0)
 	Skin.StyleBar(b.health)
 	Skin.StyleBar(b.power)
+	if b.mana then Skin.StyleBar(b.mana) end
 	LayoutRegions(b)
 	b.portraitDirty = true
 	local size = SIZE[b.shape]
@@ -570,7 +637,7 @@ end
 -- Setup -------------------------------------------------------------------------------
 
 ns.OnLogin(function()
-	NewUnitFrame("Player", "player", "player", { portrait = true })
+	NewUnitFrame("Player", "player", "player", { portrait = true, mana = true })
 	NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true })
 	NewUnitFrame("ToT", "targettarget", "tot", { compact = true })
 	NewUnitFrame("Focus", "focus", "focus", { portrait = true })

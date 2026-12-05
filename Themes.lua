@@ -16,7 +16,7 @@ ns.THEMES = {
 		headSize = 11, bodySize = 13, upper = true,
 		bg = "#0d0b18d9", border = "#00f0ff", border2 = "#ff2bd6", accent = "#f5e900",
 		text = "#d8f6ff", dim = "#8fb8c8", empty = "#141a24",
-		health = "#00f0ff", hostile = "#ff3b5c", power = "#ff2bd6", cast = "#f5e900", xp = "#9b5cff",
+		health = "#00f0ff", hostile = "#ff3b5c", power = "#ff2bd6", mana = "#2f8cff", cast = "#f5e900", xp = "#9b5cff",
 		minimap = "square",
 	},
 	steampunk = {
@@ -27,7 +27,7 @@ ns.THEMES = {
 		headSize = 15, bodySize = 14,
 		bg = "#2a1b10f2", border = "#c9a24a", border2 = "#6b5124", accent = "#f0c860", rivet = "#e3c27a",
 		text = "#ecdcb8", dim = "#bfa77a", empty = "#2a2118",
-		health = "#a8322b", hostile = "#a8322b", power = "#2e6f9e", cast = "#d9a640", xp = "#8a5cc0",
+		health = "#a8322b", hostile = "#a8322b", power = "#2e6f9e", mana = "#3f86c4", cast = "#d9a640", xp = "#8a5cc0",
 		minimap = "round",
 	},
 	fantasy = {
@@ -38,7 +38,7 @@ ns.THEMES = {
 		headSize = 13, bodySize = 14,
 		bg = "#12162eeb", border = "#d9b45a", border2 = "#6b5420", accent = "#f2cf6b", gem = "#b3263c",
 		text = "#efe6cf", dim = "#bfb08a", empty = "#1a1d33",
-		health = "#2f9e44", hostile = "#2f9e44", power = "#2f63c9", cast = "#e0b84a", xp = "#8a5cc0",
+		health = "#2f9e44", hostile = "#2f9e44", power = "#2f63c9", mana = "#3a73e0", cast = "#e0b84a", xp = "#8a5cc0",
 		minimap = "round",
 	},
 	simple = {
@@ -49,7 +49,7 @@ ns.THEMES = {
 		headSize = 12, bodySize = 12,
 		bg = "#101115cc", border = "#ffffff1f", border2 = "#ffffff1f", accent = "#ffd35c",
 		text = "#e8eaee", dim = "#9aa1ad", empty = "#2a2d34",
-		health = "#46c35a", hostile = "#e5534b", power = "#3d7eff", cast = "#ffd35c", xp = "#a371f7",
+		health = "#46c35a", hostile = "#e5534b", power = "#3d7eff", mana = "#3d7eff", cast = "#ffd35c", xp = "#a371f7",
 		minimap = "square",
 	},
 }
