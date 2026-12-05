@@ -433,6 +433,54 @@ describe("loading the addon", function()
 		noErrors()
 	end)
 
+	it("sweeps the slots holding the spell being cast, over its cast time", function()
+		env.GetActionInfo = function(slot) return "spell", slot == 1 and 2912 or 5176 end
+		local casting = true
+		env.UnitCastingInfo = function(unit)
+			if unit == "player" and casting then return "Starfire", "", 1, 99000, 101000, false, "g", false, 2912 end
+		end
+		local ns = loadAll()
+		tick(0.3)
+		local function Swept()
+			local on, off = 0, 0
+			for btn in pairs(ns.Slots.all) do
+				if btn.cast:IsShown() then on = on + 1 else off = off + 1 end
+			end
+			return on, off
+		end
+		fire("UNIT_SPELLCAST_START", "player", "g", 2912)
+		local on, off = Swept()
+		assert.is_true(on > 0 and off > 0)
+		casting = false
+		fire("UNIT_SPELLCAST_STOP", "player", "g", 2912)
+		on = Swept()
+		assert.equals(0, on)
+		assert.truthy(ns.Slots.Status():find("cooldowns"))
+		noErrors()
+	end)
+
+	it("times the cooldown sweep itself when the game's numbers are secret", function()
+		local secret = {}
+		env.issecretvalue = function(v) return v == secret end
+		env.GetActionCooldown = function() return secret, secret, 1 end
+		env.GetActionInfo = function() return "spell", 1082 end
+		env.GetSpellBaseCooldown = function() return 0, 1000 end
+		local now = 50
+		env.GetTime = function() return now end
+		local ns = loadAll()
+		tick(0.3)
+		assert.truthy(ns.Slots.Status():find("timed from your casts"))
+		local set = {}
+		for btn in pairs(ns.Slots.all) do
+			rawset(btn.cooldown, "SetCooldown", function(_, s, d) set[#set + 1] = { s, d } end)
+		end
+		fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 1082)
+		tick(0.3)
+		assert.is_true(#set > 0)
+		assert.same({ 50, 1 }, set[1])
+		noErrors()
+	end)
+
 	it("themes the tooltips, fading the game's border, and gives it back when off", function()
 		local tip = Stub("GameTooltip")
 		rawset(tip, "NineSlice", Stub())

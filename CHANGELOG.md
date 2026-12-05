@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1-beta
+
+- While you cast a spell, its button fills with a sweep in the theme's colour over the cast time.
+- The cooldown sweep now shows in cat and bear form, where the game keeps the cooldowns hidden from addons.
+
 ## 0.1.0-beta
 
 First version.

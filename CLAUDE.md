@@ -67,6 +67,7 @@ Machine-specific paths are in `CLAUDE.local.md`, which isn't committed. Keep per
 - **Buffs:** `Buffs.lua` puts a themed panel behind `BuffFrame` and `DebuffFrame`, sized to their shown icons (read twice a second). Their frames aren't touched. A secret `IsShown` / texture counts as shown; a button whose size or place is secret makes the panel cover the game frame's whole area (`/ff status` says so). Written after the panel shrank or vanished on druid form changes (2026-12-05); the secret-value cause is a guess.
 - **Other addons on the user's screen:** the quest log on the right is QuestieForeverGamepad's, not the game's.
 - **Chat:** `ChatFrame1` is re-pointed into the chat frame, and checked every second.
+- **Slot sweeps (`Slots.lua`):** the dark sweep is the action's cooldown (global cooldown included). In cat and bear form `GetActionCooldown` returns secret values and `SetCooldown` refuses them from addon code ("only allowed during untainted execution", log 2026-12-05). Then: a duration object (`C_ActionBar.GetActionCooldownDuration` / `C_Spell.GetSpellCooldownDuration` + `SetCooldownFromDurationObject`) if the client has them, else our own timing from `UNIT_SPELLCAST_SUCCEEDED`: the global cooldown (spell 61304's cooldown, else `GetSpellBaseCooldown`'s gcd, else 1 s for energy, 1.5 s otherwise) and the spell's base cooldown when over 1.5 s (talents that shorten it aren't counted). `/ff status` says which; it also says what it last read and `/ff dump` logs the big slots' raw cooldowns. A second, theme-coloured sweep (`btn.cast`) fills over the cast time on every slot holding the spell being cast or channelled (`UNIT_SPELLCAST_*`, matched by spell ID, a macro's spell, or name). Instant spells (cat and bear abilities) have no cast, so only the global cooldown.
 
 ## Not yet confirmed in game
 
@@ -74,6 +75,7 @@ Machine-specific paths are in `CLAUDE.local.md`, which isn't committed. Keep per
 - Warrior stances and rogue stealth on the crossbar (cat and bear confirmed).
 - The pet frame, pet bar (`type` pet clicks), stance bar and totems: built without a hunter, warlock or shaman to test on.
 - Whether the buff panel now wraps all the icons through form changes.
+- Whether the global cooldown sweep shows in cat form (reported missing 2026-12-05), and the cast sweep.
 - Whether the chat's typing box stays in the frame's bottom strip.
 - Whether the legend's lines and icons read correctly (`/ff status` says how many lines), and change with the triggers.
 - Whether the buff panel fits the icons (the time left under each may need more room).

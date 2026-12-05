@@ -365,6 +365,15 @@ function Crossbar.Dump()
 		local kind, id = ns.Try(GetActionInfo, slot)
 		if ns.Plain(kind) then ns.Log("slot %d: %s %s", slot, tostring(ns.Plain(kind)), tostring(ns.Plain(id))) end
 	end
+	-- the cooldowns the big slots read right now (secret values show as "secret")
+	local function Show(v) return ns.IsSecret(v) and "secret" or tostring(v) end
+	for pos, s in pairs(big) do
+		if s.ffAction then
+			local start, duration, enabled = ns.Try(GetActionCooldown, s.ffAction)
+			ns.Log("cooldown %s (slot %s): start %s, duration %s, enabled %s", tostring(pos), tostring(s.ffAction),
+				Show(start), Show(duration), Show(enabled))
+		end
+	end
 	ns.Print("crossbar written to the log (%d frames). /reload, then tell Claude.", count[1])
 end
 

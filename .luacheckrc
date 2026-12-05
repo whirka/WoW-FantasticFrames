@@ -56,6 +56,7 @@ read_globals = {
 	"IsKeyDown", "GetCVar", "GetTime",
 
 	-- Actions
+	"GetMacroSpell", "GetSpellBaseCooldown", "GetSpellCooldown",
 	"HasAction", "GetActionTexture", "GetActionCooldown", "GetActionCount", "IsUsableAction",
 	"IsActionInRange", "IsConsumableAction", "IsStackableAction", "GetActionBarPage", "GetBonusBarOffset",
 	"GetActionInfo", "GetShapeshiftForm", "GetComboPoints",
