@@ -172,6 +172,8 @@ function ns.Status()
 		db.scale * 100 + 0.5, db.locked and "locked" or "unlocked")
 	if ns.Crossbar and ns.Crossbar.Status then ns.Print(ns.Crossbar.Status()) end
 	if ns.Legend then ns.Print(ns.Legend.Status()) end
+	if ns.ClassBars then ns.Print(ns.ClassBars.Status()) end
+	if ns.Buffs then ns.Print(ns.Buffs.Status()) end
 	ns.Print("minimap %s. Hidden game frames: %s.", ns.MinimapMoved() and "moved" or "not moved",
 		(function()
 			local names = {}

@@ -280,7 +280,7 @@ end
 
 local function ShapeOf(b)
 	local db = ns.db
-	if b.key == "ToT" then return "tot" end
+	if b.key == "ToT" or b.key == "Pet" then return "tot" end
 	if b.isParty then return db.shape.party == "grid" and "partygrid" or "partybar" end
 	local s = db.shape[b.anchorName] or "bar"
 	if s == "bar" and b.anchorName == "focus" then return "focusbar" end
@@ -574,13 +574,14 @@ ns.OnLogin(function()
 	NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true })
 	NewUnitFrame("ToT", "targettarget", "tot", { compact = true })
 	NewUnitFrame("Focus", "focus", "focus", { portrait = true })
+	NewUnitFrame("Pet", "pet", "pet", { compact = true })
 	for i = 1, 4 do
 		NewUnitFrame("Party" .. i, "party" .. i, "party", { party = true, compact = true })
 	end
 	BuildCastBar()
 end)
 
-local SHOW_KEY = { Player = "player", Target = "target", ToT = "tot", Focus = "focus" }
+local SHOW_KEY = { Player = "player", Target = "target", ToT = "tot", Focus = "focus", Pet = "pet" }
 
 local function RefreshAll()
 	Skin.ApplyFonts()
@@ -622,6 +623,9 @@ ns.On("PLAYER_TARGET_CHANGED", function()
 	Dirty("ToT")
 end)
 ns.On("PLAYER_FOCUS_CHANGED", function() Dirty("Focus") end)
+ns.On("UNIT_PET", function(unit)
+	if unit == "player" then Dirty("Pet") end
+end)
 ns.On("UNIT_TARGET", function(unit)
 	if unit == "target" then Dirty("ToT") end
 end)

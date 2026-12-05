@@ -22,6 +22,7 @@ Chat.lua
 Slots.lua
 Crossbar.lua
 KeyBars.lua
+ClassBars.lua
 Extras.lua
 Embellish.lua
 Legend.lua

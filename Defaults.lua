@@ -18,7 +18,10 @@ ns.DEFAULTS = {
 
 	-- What the addon draws
 	show = {
-		player = true, target = true, tot = true, focus = true, party = true,
+		player = true, target = true, tot = true, focus = true, party = true, pet = true,
+		totems = true, -- shamans' totems, with time left
+		petbar = true, -- your pet's actions (Attack, Follow...), while you have a pet
+		stancebar = true, -- stances, forms, auras: keyboard mode (with a controller, the game's wheel does this)
 		castbar = true, minimap = true, chat = true, actionbar = true, xpbar = true,
 		buffs = true, -- a themed frame behind the game's buffs and debuffs
 		tooltips = true, -- the game's tooltips in the theme

@@ -391,6 +391,31 @@ describe("loading the addon", function()
 		noErrors()
 	end)
 
+	it("shows the stance bar in keyboard mode, totems while some are down, and a pet frame", function()
+		env.GetNumShapeshiftForms = function() return 2 end
+		env.GetShapeshiftFormInfo = function(i) return 132115, i == 1, true, 768 + i end
+		env.GetSpellInfo = function(id) return "Form " .. id end
+		local totemUp = false
+		env.GetTotemInfo = function(i) if totemUp and i == 1 then return true, "Searing Totem", 0, 60, 135825 end end
+		env.GetTime = function() return 10 end
+		local ns = loadAll()
+		assert.truthy(ns.Units.Frame("Pet"))
+		env.SlashCmdList.FANTASTICFRAMES("mode keyboard")
+		tick(0.3)
+		assert.is_true(env.FantasticFramesStanceBar:IsShown())
+		assert.equals("Form 769", env.FantasticFramesStanceButton1:GetAttribute("spell"))
+		assert.is_false(env.FantasticFramesStanceButton3:IsShown())
+		assert.is_false(env.FantasticFramesTotems:IsShown())
+		totemUp = true
+		tick(0.3)
+		assert.is_true(env.FantasticFramesTotems:IsShown())
+		env.SlashCmdList.FANTASTICFRAMES("mode gamepad")
+		tick(0.3)
+		assert.is_false(env.FantasticFramesStanceBar:IsShown())
+		assert.truthy(ns.ClassBars.Status():find("2 stances"))
+		noErrors()
+	end)
+
 	it("shows combo points on the target frame, only while you have some", function()
 		local ns = loadAll()
 		local target = ns.Units.Frame("Target")

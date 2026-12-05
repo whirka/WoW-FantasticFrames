@@ -18,6 +18,7 @@ A WoW addon: a complete interface in four switchable themes (Cyberpunk, Steampun
 | `Layout.lua` | Anchor frames and their default positions; `/ff move` boxes; scale. |
 | `Blizzard.lua` | Hides the game's frames that ours replace. |
 | `Units.lua` | Unit frames and the player cast bar. |
+| `ClassBars.lua` | What the hidden game frames carried for some classes: totems (display), the pet bar (secure, `type` pet, shown by a `[pet]` state driver) and the stance bar (secure, `type` spell, keyboard mode only). The pet frame is in `Units.lua`. |
 | `Minimap.lua`, `Chat.lua` | The minimap moved and framed; chat placed in a themed frame. |
 | `Slots.lua` | One action slot as drawn: border, icon, cooldown, count, key, glyph. |
 | `Crossbar.lua` | Controller mode: draws the game's crossbar (display only). |
@@ -63,14 +64,16 @@ Machine-specific paths are in `CLAUDE.local.md`, which isn't committed. Keep per
 - **Names above heads:** `UNIT_NAME_FONT` is set at ADDON_LOADED (Skin.lua) to the theme's `names` font when `db.worldNames` is on. The game reads it once, entering the world, so a theme switch shows at the next login (said once per session). `names` must cover accented Latin letters: Orbitron doesn't (no ø, ł), so Cyberpunk uses Rajdhani. None of the fonts has Korean; Inter and Alegreya Sans alone have Cyrillic.
 - **Bottom background:** `FantasticFramesBottom` (Extras.lua), a band across the screen's bottom: `bottomBg` none / theme / fade / dark, `bottomAlpha`.
 - **Button legend:** the top-left "(Tap/Hold) Friendly Targeting…" box is the Gamepad UI's `GamepadPersistentInputLegend`. The user wants it kept, themed (`db.legend` themed / game / hidden). `Legend.lua` reads its shown font strings and the small textures beside them (skipping its `.Background`) every 0.1 s and draws the same lines in our panel; the game's is faded to alpha 0, never moved. Nothing readable: the game's stays.
-- **Buffs:** `Buffs.lua` puts a themed panel behind `BuffFrame` and `DebuffFrame`, sized to their shown icons (read twice a second). Their frames aren't touched.
+- **Buffs:** `Buffs.lua` puts a themed panel behind `BuffFrame` and `DebuffFrame`, sized to their shown icons (read twice a second). Their frames aren't touched. A secret `IsShown` / texture counts as shown; a button whose size or place is secret makes the panel cover the game frame's whole area (`/ff status` says so). Written after the panel shrank or vanished on druid form changes (2026-12-05); the secret-value cause is a guess.
 - **Other addons on the user's screen:** the quest log on the right is QuestieForeverGamepad's, not the game's.
 - **Chat:** `ChatFrame1` is re-pointed into the chat frame, and checked every second.
 
 ## Not yet confirmed in game
 
 - Whether the L1 + L2 shapeshift wheel shows again while it's held (the crossbar coming back).
-- Whether the R2 set shows each form's icons now (cat, bear, warrior stances).
+- Warrior stances and rogue stealth on the crossbar (cat and bear confirmed).
+- The pet frame, pet bar (`type` pet clicks), stance bar and totems: built without a hunter, warlock or shaman to test on.
+- Whether the buff panel now wraps all the icons through form changes.
 - Whether the chat's typing box stays in the frame's bottom strip.
 - Whether the legend's lines and icons read correctly (`/ff status` says how many lines), and change with the triggers.
 - Whether the buff panel fits the icons (the time left under each may need more room).

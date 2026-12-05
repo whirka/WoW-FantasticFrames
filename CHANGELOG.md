@@ -15,6 +15,8 @@ First version.
 - Jump, Interact and Cancel show an icon on the crossbar.
 - In a form or stance (cat, bear...), the crossbar shows that form's abilities.
 - Combo points above the target frame.
+- A pet frame, a pet action bar and shamans' totems with their time left. In keyboard mode, a stance bar (stances, forms, auras).
+- The frame around your buffs keeps wrapping them when you change form.
 - The shapeshift wheel (L1 + L2) still shows while you hold it.
 - The controller hints (top left) in the theme, changing as you hold the shoulders and triggers, or the game's own, or hidden.
 - An optional themed frame around your buffs and debuffs.

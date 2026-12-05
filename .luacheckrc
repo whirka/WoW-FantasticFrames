@@ -59,6 +59,9 @@ read_globals = {
 	"HasAction", "GetActionTexture", "GetActionCooldown", "GetActionCount", "IsUsableAction",
 	"IsActionInRange", "IsConsumableAction", "IsStackableAction", "GetActionBarPage", "GetBonusBarOffset",
 	"GetActionInfo", "GetShapeshiftForm", "GetComboPoints",
+	-- Class bars (totems, pet bar, stance bar)
+	"GetTotemInfo", "GetPetActionInfo", "GetPetActionCooldown", "GetNumShapeshiftForms",
+	"GetShapeshiftFormInfo", "GetShapeshiftFormCooldown", "GetSpellInfo", "C_Spell",
 
 	-- Units
 	"UnitExists", "UnitName", "UnitClass", "UnitLevel", "UnitClassification", "UnitIsPlayer",

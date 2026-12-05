@@ -11,47 +11,81 @@ local PAD, PAD_BOTTOM = 6, 14 -- (the bottom leaves room for the time left under
 
 local panels = {} -- [game frame name] = our panel
 
+-- Some values can come back secret (unreadable) on this client, notably for
+-- the aura buttons of forms and stances: a secret "shown" counts as shown,
+-- a secret texture as an icon. A button whose size or place can't be read
+-- makes the panel cover the whole buff area instead (Buffs.Bounds).
+
+-- Whether a region is shown (secret: assumed so)
+local function Shown(region)
+	local v = ns.Try(region.IsShown, region)
+	if ns.IsSecret(v) then return true end
+	return v and true or false
+end
+
 -- Whether an aura button shows an icon (the game keeps some empty ones shown)
 local function HasIcon(btn)
-	local name = ns.Plain(btn:GetName())
+	local name = ns.Plain(ns.Try(btn.GetName, btn))
 	local icon = btn.Icon or btn.icon or (type(name) == "string" and _G[name .. "Icon"])
 	if type(icon) ~= "table" or not icon.GetTexture then return false end
-	return ns.Yes(icon:IsShown()) and ns.Plain(icon:GetTexture()) ~= nil
+	local texture = ns.Try(icon.GetTexture, icon)
+	return Shown(icon) and (ns.IsSecret(texture) or texture ~= nil)
 end
 
 -- The shown aura buttons under frame (icon-sized frames with an icon, two
--- levels down at most)
-local function Scan(frame, out, depth)
+-- levels down at most); unknown[1] is set when a child's size can't be read
+local function Scan(frame, out, depth, unknown)
 	for _, c in ipairs({ frame:GetChildren() }) do
-		if ns.Yes(c:IsVisible()) then
-			local w, h = ns.Plain(c:GetWidth()), ns.Plain(c:GetHeight())
-			if w and h and w >= 14 and w <= 64 and h >= 14 and h <= 80 then
+		if Shown(c) then
+			local w, h = ns.Plain(ns.Try(c.GetWidth, c)), ns.Plain(ns.Try(c.GetHeight, c))
+			if not (w and h) then
+				if HasIcon(c) then unknown[1] = true end
+			elseif w >= 14 and w <= 64 and h >= 14 and h <= 80 then
 				if HasIcon(c) then out[#out + 1] = c end
 			elseif depth < 2 then
-				Scan(c, out, depth + 1)
+				Scan(c, out, depth + 1, unknown)
 			end
 		end
 	end
 end
 
+local function Rect(f, ui)
+	local k = (ns.Plain(ns.Try(f.GetEffectiveScale, f)) or ui) / ui
+	local l, r = ns.Plain(ns.Try(f.GetLeft, f)), ns.Plain(ns.Try(f.GetRight, f))
+	local t, b = ns.Plain(ns.Try(f.GetTop, f)), ns.Plain(ns.Try(f.GetBottom, f))
+	if l and r and t and b then return l * k, r * k, t * k, b * k end
+end
+
+local lastRead = { buttons = 0, unknown = false }
+
 -- The box around frame's shown buttons, in UIParent's units, or nil
 function Buffs.Bounds(frame)
-	local buttons = {}
-	Scan(frame, buttons, 0)
+	local buttons, unknown = {}, {}
+	Scan(frame, buttons, 0, unknown)
 	local l, r, t, b
 	local ui = ns.Plain(UIParent:GetEffectiveScale()) or 1
-	for _, btn in ipairs(buttons) do
-		local k = (ns.Plain(btn:GetEffectiveScale()) or ui) / ui
-		local bl, br = ns.Plain(btn:GetLeft()), ns.Plain(btn:GetRight())
-		local bt, bb = ns.Plain(btn:GetTop()), ns.Plain(btn:GetBottom())
-		if bl and br and bt and bb then
-			l = math.min(l or math.huge, bl * k)
-			r = math.max(r or -math.huge, br * k)
-			t = math.max(t or -math.huge, bt * k)
-			b = math.min(b or math.huge, bb * k)
-		end
+	local function Add(bl, br, bt, bb)
+		l = math.min(l or math.huge, bl)
+		r = math.max(r or -math.huge, br)
+		t = math.max(t or -math.huge, bt)
+		b = math.min(b or math.huge, bb)
 	end
+	for _, btn in ipairs(buttons) do
+		local bl, br, bt, bb = Rect(btn, ui)
+		if bl then Add(bl, br, bt, bb) else unknown[1] = true end
+	end
+	-- (a button we can't place: cover the game's whole buff area)
+	if unknown[1] then
+		local fl, fr, ft, fb = Rect(frame, ui)
+		if fl and fr - fl > 4 and ft - fb > 4 then Add(fl, fr, ft, fb) end
+	end
+	if frame == _G.BuffFrame then lastRead.buttons, lastRead.unknown = #buttons, unknown[1] and true or false end
 	if l then return l, r, t, b end
+end
+
+function Buffs.Status()
+	return ("buffs: %d icons read%s"):format(lastRead.buttons,
+		lastRead.unknown and ", some unreadable (panel covers the whole buff area)" or "")
 end
 
 local function Panel(name)
@@ -86,7 +120,7 @@ function Buffs.Update()
 		local p = (on and game) and Panel(name) or panels[name]
 		if p then
 			local l, r, t, b
-			if on and game and ns.Yes(game:IsVisible()) then l, r, t, b = Buffs.Bounds(game) end
+			if on and game and Shown(game) then l, r, t, b = Buffs.Bounds(game) end
 			if l then
 				Place(p, l, r, t, b)
 				Skin.Themed(p, function(f, theme) Skin.Panel(f, theme) end, 0)

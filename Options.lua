@@ -209,7 +209,8 @@ Column(420, -84)
 Heading("Show")
 local SHOW = {
 	{ "player", "Player" }, { "target", "Target" }, { "tot", "Target of target" }, { "focus", "Focus" },
-	{ "party", "Party" }, { "castbar", "Cast bar" }, { "minimap", "Minimap at the bottom (/reload)" },
+	{ "party", "Party" }, { "pet", "Pet" }, { "totems", "Totems (shamans)" }, { "petbar", "Pet action bar" },
+	{ "stancebar", "Stance bar (keyboard)" }, { "castbar", "Cast bar" }, { "minimap", "Minimap at the bottom (/reload)" },
 	{ "chat", "Chat in a frame (/reload to undo)" }, { "actionbar", "Action bar" }, { "xpbar", "Experience bar" },
 	{ "buffs", "Frame around your buffs" }, { "tooltips", "Tooltips in the theme" },
 }
