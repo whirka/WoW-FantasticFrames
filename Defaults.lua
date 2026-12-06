@@ -28,6 +28,8 @@ ns.DEFAULTS = {
 		heals = true, -- incoming heals on the health bars
 		targetDebuffs = true, -- the target's debuffs under its frame (the game's own icons, borrowed)
 		targetCast = true, -- the target's cast bar, above its frame
+		feedback = true, -- misses, dodges, hits and heals over the portraits
+		classify = true, -- elite, rare and boss marks on the target and focus frames
 		mana = true, -- a druid's mana under the player frame's power bar, in forms
 	},
 	-- Which of the game's own frames are hidden (needs a /reload to bring one back)

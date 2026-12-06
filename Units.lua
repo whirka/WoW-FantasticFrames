@@ -37,6 +37,22 @@ end
 local function IsPlayerUnit(unit) return ns.Yes(ns.Try(UnitIsPlayer, unit)) end
 local function Hostile(unit) return ns.Yes(ns.Try(UnitCanAttack, "player", unit)) end
 
+local function ClassKind(unit) return Logic.ClassKind(ns.Plain(ns.Try(UnitClassification, unit))) end
+
+-- The unit's difficulty for you (nil for you, a friendly player, or unknown)
+local function DifficultyOf(unit)
+	if unit == "player" or (IsPlayerUnit(unit) and not Hostile(unit)) then return nil end
+	local level = ns.Plain(ns.Try(UnitLevel, unit))
+	return Logic.Difficulty(level, ns.Plain(ns.Try(UnitLevel, "player")), ClassKind(unit) == "boss")
+end
+
+-- The level text in its difficulty colour (for the bar shape and picture portraits)
+local function ColoredLevel(unit, levelText)
+	local diff = levelText ~= "" and DifficultyOf(unit)
+	if not diff then return levelText end
+	return "|cff" .. Logic.DIFFICULTY_COLOR[diff]:sub(2, 7) .. levelText .. "|r"
+end
+
 local function HealthColor(b, pct)
 	local unit, mode = b.unit, ns.db.healthColor
 	if ns.Yes(ns.Try(UnitIsTapDenied, unit)) then return 0.5, 0.5, 0.5 end
@@ -123,6 +139,30 @@ local function CreatePortrait(b, size)
 	p.level = Skin.Text(p.top, "head", 6)
 	p.level:SetPoint("CENTER", 0, 0)
 	p.level:SetJustifyH("CENTER")
+	-- A skull in place of the level (?? or a boss): a dark cranium and jaw,
+	-- the eyes and teeth in the badge's colour
+	local s = CreateFrame("Frame", nil, p.top)
+	s:SetSize(26, 26)
+	s:SetPoint("CENTER", 0, 0)
+	local cranium = Skin.Disc(s, "#0d0d14", 22, "ARTWORK", 0)
+	cranium:SetPoint("CENTER", 0, 3)
+	local jaw = Skin.Rect(s, "#0d0d14", "ARTWORK", 0)
+	jaw:SetSize(12, 8)
+	jaw:SetPoint("CENTER", 0, -8)
+	s.holes = {}
+	for _, h in ipairs({ { -4.5, 3, 7 }, { 4.5, 3, 7 } }) do
+		local eye = Skin.Disc(s, "#ffffff", h[3], "ARTWORK", 1)
+		eye:SetPoint("CENTER", h[1], h[2])
+		table.insert(s.holes, eye)
+	end
+	for _, x in ipairs({ -2, 2 }) do
+		local gap = Skin.Rect(s, "#ffffff", "ARTWORK", 1)
+		gap:SetSize(1, 4)
+		gap:SetPoint("CENTER", x, -10)
+		table.insert(s.holes, gap)
+	end
+	s:Hide()
+	p.skull = s
 	p.picture = p:CreateTexture(nil, "ARTWORK")
 	p.picture:SetAllPoints()
 	p.frame = CreateFrame("Frame", nil, p)
@@ -140,19 +180,28 @@ local function UpdatePortrait(b)
 	p:SetShown(shown)
 	if not shown then return end
 	local unit = b.unit
+	-- (difficulty: the badge's colour; a skull in place of the level for ?? or a boss)
+	local diff = DifficultyOf(unit)
+	local skull = kind == "badge" and diff == "skull"
 	p.badge:SetShown(kind == "badge")
-	p.level:SetShown(kind == "badge")
+	p.level:SetShown(kind == "badge" and not skull)
+	p.skull:SetShown(skull)
 	p.picture:SetShown(kind == "picture")
 	p.model:SetShown(kind == "model")
 	p.frame:SetShown(kind ~= "badge")
 	if kind == "badge" then
 		local deco = Skin.Themed(p.badge, BuildBadge, 0)
 		local r, g, bl
-		if IsPlayerUnit(unit) then r, g, bl = ClassColor(unit) end
+		if diff then
+			r, g, bl = Logic.Hex(Logic.DIFFICULTY_COLOR[diff])
+		elseif IsPlayerUnit(unit) then
+			r, g, bl = ClassColor(unit)
+		end
 		if not r then
 			if Hostile(unit) then r, g, bl = ns.Color("hostile") else r, g, bl = ns.Color("border") end
 		end
 		deco.fill:SetVertexColor(r, g, bl, 1)
+		for _, h in ipairs(p.skull.holes) do h:SetVertexColor(r, g, bl, 1) end
 		local level = ns.Plain(ns.Try(UnitLevel, unit))
 		p.level:SetText(level and (level < 0 and "??" or tostring(level)) or "")
 		p.level:SetTextColor(0.05, 0.05, 0.08)
@@ -192,6 +241,7 @@ local function NewUnitFrame(key, unit, anchorName, opts)
 	b:SetScript("OnLeave", GameTooltip_Hide)
 	b.unit, b.key, b.anchorName = unit, key, anchorName
 	b.mirror, b.isParty, b.compact = opts.mirror, opts.party, opts.compact
+	if opts.marks then b.marks = {} end -- (elite, rare and boss marks, built per kind when first seen)
 
 	b.deco = CreateFrame("Frame", nil, b)
 	b.deco:SetAllPoints()
@@ -490,6 +540,270 @@ local function UpdateTargetCast(b)
 	end
 end
 
+-- Elite, rare and boss marks -------------------------------------------------------
+-- Per theme: Cyberpunk a neon tag and a brighter border; Steampunk a plaque and
+-- a cog behind the badge (silver for rare); Fantasy wings on the badge, gold or
+-- silver, with a gem for rare elite and boss; Simple a pill and a top edge.
+-- Three holders per kind: on the frame (borders, tag), under the portrait's
+-- badge (cog, wings) and over it (gem).
+
+local TAG = { elite = "Elite", rare = "Rare", rareelite = "Rare Elite", boss = "Boss" }
+local MARK = {
+	neon = {
+		border = { elite = "#f5e900", rare = "#ff2bd6", rareelite = "#ff2bd6", boss = "#ff3b5c" },
+		tag = { elite = "#f5e900", rare = "#ff2bd6", rareelite = "#f5e900", boss = "#ff3b5c" },
+	},
+	brass = {
+		border = { rare = "#c7ccd1", rareelite = "#c7ccd1", boss = "#c2410c" },
+		tag = { elite = "#c9a24a", rare = "#c7ccd1", rareelite = "#c7ccd1", boss = "#7a2a12" },
+		cog = { elite = "#e3c27a", rareelite = "#e3c27a", boss = "#c2410c" },
+	},
+	gold = {
+		border = { rare = "#c7ccd1", rareelite = "#c7ccd1" },
+		wings = { elite = "#d9b45a", rare = "#c7ccd1", rareelite = "#c7ccd1", boss = "#d9b45a" },
+		gem = { rareelite = "#f2cf6b", boss = "#b3263c" },
+	},
+	flat = {
+		border = { elite = "#ffd35c", rare = "#c7ccd1", rareelite = "#c7ccd1", boss = "#e5534b" },
+		tag = { elite = "#ffd35c", rare = "#c7ccd1", rareelite = "#ffd35c", boss = "#e5534b" },
+	},
+}
+
+-- A rectangle turned `deg` degrees, centred x, y from rel's centre
+local function Turned(f, color, rel, x, y, w, h, deg, sub)
+	local t = Skin.Rect(f, color, "ARTWORK", sub)
+	t:SetSize(w, h)
+	t:SetPoint("CENTER", rel, "CENTER", x, y)
+	if t.SetRotation then t:SetRotation(math.rad(deg)) end
+	return t
+end
+
+local function BuildTag(f, theme, kind, bg, fg, edge)
+	local t = CreateFrame("Frame", nil, f)
+	t:SetHeight(16)
+	local fill = Skin.Rect(t, bg, "ARTWORK", 0)
+	fill:SetAllPoints()
+	if edge then Skin.Border(t, edge, 1, 0, "ARTWORK", 1) end
+	t.text = Skin.Text(t, "head", -3)
+	t.text:SetPoint("CENTER", 0, 0)
+	t.text:SetText(theme.upper and TAG[kind]:upper() or TAG[kind])
+	t.text:SetTextColor(Logic.Hex(fg))
+	t.text:SetShadowOffset(0, 0)
+	f.tag = t
+end
+
+local function BuildMark(f, theme, kind)
+	local m = MARK[theme.style] or MARK.flat
+	local border = m.border[kind]
+	if theme.style == "flat" then
+		local line = Skin.Rect(f, border, "OVERLAY")
+		line:SetPoint("TOPLEFT")
+		line:SetPoint("TOPRIGHT")
+		line:SetHeight(2)
+		BuildTag(f, theme, kind, m.tag[kind], "#15161a")
+		return
+	end
+	if border then
+		Skin.Border(f, border, 2, 0, "OVERLAY")
+		if theme.style == "neon" then
+			for _, c in ipairs({ "TOPLEFT", "BOTTOMRIGHT" }) do
+				local h = Skin.Rect(f, border, "OVERLAY", 1)
+				h:SetSize(14, 3)
+				h:SetPoint(c)
+				local v = Skin.Rect(f, border, "OVERLAY", 1)
+				v:SetSize(3, 14)
+				v:SetPoint(c)
+			end
+		elseif theme.style == "brass" then
+			Skin.Border(f, border, 1, 4, "OVERLAY")
+		end
+	end
+	if theme.style == "neon" then
+		BuildTag(f, theme, kind, m.tag[kind], "#07060d")
+	elseif theme.style == "brass" then
+		BuildTag(f, theme, kind, m.tag[kind], kind == "boss" and "#ecdcb8" or "#24170d", "#24170d")
+	else
+		local edge = border or theme.border
+		BuildTag(f, theme, kind, "#0f1228", edge, edge)
+	end
+end
+
+-- Under the badge: Steampunk's cog, Fantasy's wings
+local function BuildUnder(f, theme, kind)
+	local m = MARK[theme.style] or {}
+	if m.cog and m.cog[kind] then
+		local ring = Skin.Disc(f, m.cog[kind], 72, "ARTWORK", 0)
+		ring:SetPoint("CENTER")
+		for i = 0, 11 do
+			local a = math.rad(i * 30)
+			local tooth = Skin.Disc(f, m.cog[kind], 13, "ARTWORK", 0)
+			tooth:SetPoint("CENTER", math.cos(a) * 36, math.sin(a) * 36)
+		end
+	elseif m.wings and m.wings[kind] then
+		for _, s in ipairs({ 1, -1 }) do
+			for i, deg in ipairs({ 28, 8, -12 }) do
+				local len = 30 - i * 4
+				local a = math.rad(deg)
+				local x, y = s * (27 + math.cos(a) * len / 2), 6 + math.sin(a) * len / 2
+				local rot = s > 0 and deg or 180 - deg
+				Turned(f, theme.border2, f, x, y, len + 2, 8, rot, i * 2 - 2)
+				Turned(f, m.wings[kind], f, x, y, len, 6, rot, i * 2 - 1)
+			end
+		end
+	end
+end
+
+-- Over the badge: Fantasy's gem
+local function BuildOver(f, theme, kind)
+	local m = MARK[theme.style] or {}
+	if m.gem and m.gem[kind] then
+		local setting = Skin.Diamond(f, theme.border, 16, "OVERLAY", 0)
+		setting:SetPoint("CENTER", f, "TOP", 0, 0)
+		local gem = Skin.Diamond(f, m.gem[kind], 10, "OVERLAY", 1)
+		gem:SetPoint("CENTER", f, "TOP", 0, 0)
+	end
+end
+
+local function MarkHolder(parent, level)
+	local h = CreateFrame("Frame", nil, parent)
+	h:SetAllPoints(parent)
+	h:SetFrameLevel(level)
+	return h
+end
+
+local function UpdateMarks(b)
+	if not b.marks then return end
+	local kind = ns.db.show.classify and ClassKind(b.unit) or nil
+	for k, set in pairs(b.marks) do
+		if k ~= kind then
+			for _, h in pairs(set) do h:Hide() end
+		end
+	end
+	if not kind then return end
+	local set = b.marks[kind]
+	if not set then
+		set = { frame = MarkHolder(b, b:GetFrameLevel() + 7) }
+		local p = b.portrait
+		if p then
+			set.under = MarkHolder(p, p:GetFrameLevel())
+			set.over = MarkHolder(p, p:GetFrameLevel() + 6)
+		end
+		b.marks[kind] = set
+	end
+	local theme = ns.Theme()
+	local f = Skin.Themed(set.frame, function(g, t) BuildMark(g, t, kind) end, 0)
+	set.frame:Show()
+	if set.under then
+		Skin.Themed(set.under, function(g, t) BuildUnder(g, t, kind) end, 0)
+		Skin.Themed(set.over, function(g, t) BuildOver(g, t, kind) end, 0)
+		set.under:Show()
+		set.over:Show()
+	end
+	-- The tag: on the top edge, or (Simple, portrait shape) where the info text sits
+	local tag = f.tag
+	if tag then
+		local w = ns.Plain(tag.text:GetStringWidth())
+		tag:SetWidth(math.max(30, (w or 30) + 14))
+		tag:ClearAllPoints()
+		if theme.style == "flat" and b.shape == "portrait" then
+			local side, sx = b.mirror and "LEFT" or "RIGHT", b.mirror and 1 or -1
+			tag:SetPoint("TOP" .. side, b, "TOP" .. side, 10 * sx, -9)
+		else
+			tag:SetPoint("LEFT", b, "TOPLEFT", 16, 0)
+		end
+	end
+end
+
+-- Combat feedback ---------------------------------------------------------------------
+-- What just happened to the unit, over its portrait (over the health bar in
+-- the bar shape): a miss, dodge, parry, block..., or the damage or healing it
+-- took, from UNIT_COMBAT. Bigger for a critical; fades over 1.5 seconds.
+
+local FEEDBACK_TIME, FEEDBACK_HOLD = 1.5, 0.6
+
+local function FeedbackFade(f)
+	local t = GetTime() - (f.start or 0)
+	if t >= FEEDBACK_TIME then
+		f:Hide()
+	elseif t > FEEDBACK_HOLD then
+		f:SetAlpha(1 - (t - FEEDBACK_HOLD) / (FEEDBACK_TIME - FEEDBACK_HOLD))
+	end
+end
+
+local function BuildFeedback(b)
+	local f = CreateFrame("Frame", nil, b.content)
+	f:SetSize(1, 1)
+	f:SetFrameLevel(b.content:GetFrameLevel() + 8)
+	f.text = Skin.Text(f, "head", 6, "OUTLINE")
+	f.text:SetPoint("CENTER")
+	f.text:SetJustifyH("CENTER")
+	f:SetScript("OnUpdate", FeedbackFade)
+	f:Hide()
+	b.feedback = f
+end
+
+local feedbackSeen -- (logged once a session: whether this client sends UNIT_COMBAT, and plainly)
+
+local function ShowFeedback(b, action, descriptor, amount)
+	local kind, word = Logic.Feedback(ns.Plain(action))
+	if not kind then return end
+	local f = b.feedback
+	local text, prefix = word, nil
+	if kind ~= "avoid" then
+		local n = ns.Plain(amount)
+		if n then
+			if n <= 0 then return end
+			text = Logic.ShortNumber(n)
+			prefix = kind == "heal" and "+" or "-"
+		else
+			-- (a secret amount: shown as the game abbreviates it, without a sign)
+			text = AbbreviateNumbers and ns.Try(AbbreviateNumbers, amount) or amount
+		end
+	end
+	if prefix then text = prefix .. text end
+	SafeText(f.text, Skin.Name(text))
+	if kind == "heal" then
+		f.text:SetTextColor(0.49, 1, 0.6)
+	elseif kind == "damage" then
+		Skin.SetColor(f.text, "hostile")
+	else
+		Skin.SetColor(f.text, "accent")
+	end
+	f:ClearAllPoints()
+	if b.portrait and ns.Yes(b.portrait:IsShown()) then
+		f:SetPoint("CENTER", b.portrait, "CENTER", 0, 0)
+	else
+		f:SetPoint("CENTER", b.health, "CENTER", 0, 0)
+	end
+	f:SetScale(ns.Plain(descriptor) == "CRITICAL" and 1.4 or 1)
+	f.start = GetTime()
+	f:SetAlpha(1)
+	f:Show()
+end
+
+local function OnUnitCombat(unit, action, descriptor, amount)
+	if not feedbackSeen then
+		feedbackSeen = true
+		ns.Log("combat feedback: UNIT_COMBAT seen (unit %s, action %s, amount %s)",
+			ns.IsSecret(unit) and "secret" or tostring(unit), ns.IsSecret(action) and "secret" or tostring(action),
+			ns.IsSecret(amount) and "secret" or type(amount))
+	end
+	if not (ns.db and ns.db.show.feedback) then return end
+	unit = ns.Plain(unit)
+	if not unit then return end
+	for _, key in ipairs(order) do
+		local b = frames[key]
+		if b.feedback and b.unit == unit and ns.Yes(b:IsVisible()) then
+			local ok, err = pcall(ShowFeedback, b, action, descriptor, amount)
+			if not ok then ns.Log("combat feedback error: %s", tostring(err)) end
+		end
+	end
+end
+
+function Units.FeedbackStatus()
+	return "combat feedback: " .. (feedbackSeen and "UNIT_COMBAT seen" or "no UNIT_COMBAT yet this session")
+end
+
 local function UpdateFrame(b)
 	if not ns.Yes(b:IsVisible()) then return end
 	local unit = b.unit
@@ -509,12 +823,14 @@ local function UpdateFrame(b)
 		info = (role == "TANK" and "Tank") or (role == "HEALER" and "Heal") or ""
 	elseif b.shape == "portrait" then
 		local class = Logic.Classification(ns.Plain(ns.Try(UnitClassification, unit)))
+		-- (elite, rare, boss: the frame's mark says it, when shown)
+		if class ~= "" and b.marks and ns.db.show.classify then class = "" end
 		if class ~= "" then
 			info = class
 		elseif IsPlayerUnit(unit) then
 			info = ns.Plain(ns.Try(UnitClass, unit)) or ""
 		end
-		if ns.db.portrait ~= "badge" then info = levelText .. (info ~= "" and " · " .. info or "") end
+		if ns.db.portrait ~= "badge" then info = ColoredLevel(unit, levelText) .. (info ~= "" and " · " .. info or "") end
 	elseif b.key ~= "ToT" then
 		info = levelText
 		local class = Logic.Classification(ns.Plain(ns.Try(UnitClassification, unit)))
@@ -562,7 +878,8 @@ local function UpdateFrame(b)
 	if b.shape == "bar" or b.shape == "focusbar" then
 		-- (the level, then the health text)
 		local text = b.healthText:GetText()
-		local ok, joined = pcall(function() return levelText ~= "" and (levelText .. " · " .. text) or text end)
+		local shown = ColoredLevel(unit, levelText)
+		local ok, joined = pcall(function() return shown ~= "" and (shown .. " · " .. text) or text end)
 		SafeText(b.info, ok and joined or text)
 		Skin.SetColor(b.info, "text")
 	end
@@ -587,6 +904,7 @@ local function UpdateFrame(b)
 		end
 	end
 
+	UpdateMarks(b)
 	if b.key == "Target" and b.shape == "portrait" then UpdateTargetExtras(b) end
 	if b.key == "Target" then
 		UpdateCombo(b)
@@ -718,10 +1036,12 @@ end
 -- Setup -------------------------------------------------------------------------------
 
 ns.OnLogin(function()
-	NewUnitFrame("Player", "player", "player", { portrait = true, mana = true })
-	BuildTargetCast(NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true }))
+	BuildFeedback(NewUnitFrame("Player", "player", "player", { portrait = true, mana = true }))
+	local target = NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true, marks = true })
+	BuildTargetCast(target)
+	BuildFeedback(target)
 	NewUnitFrame("ToT", "targettarget", "tot", { compact = true })
-	NewUnitFrame("Focus", "focus", "focus", { portrait = true })
+	BuildFeedback(NewUnitFrame("Focus", "focus", "focus", { portrait = true, marks = true }))
 	NewUnitFrame("Pet", "pet", "pet", { compact = true })
 	for i = 1, 4 do
 		NewUnitFrame("Party" .. i, "party" .. i, "party", { party = true, compact = true })
@@ -780,6 +1100,7 @@ ns.On("PLAYER_TARGET_CHANGED", function()
 	Dirty("ToT")
 end)
 ns.On("PLAYER_FOCUS_CHANGED", function() Dirty("Focus") end)
+ns.On("UNIT_COMBAT", OnUnitCombat)
 ns.On("UNIT_PET", function(unit)
 	if unit == "player" then Dirty("Pet") end
 end)

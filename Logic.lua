@@ -115,6 +115,47 @@ end
 local CLASSIFICATION = { elite = "Elite", rareelite = "Rare Elite", rare = "Rare", worldboss = "Boss" }
 function Logic.Classification(c) return CLASSIFICATION[c] or "" end
 
+-- The kind of mark a unit's frame gets: elite, rare, rareelite, boss, or nil
+local CLASS_KIND = { elite = "elite", rare = "rare", rareelite = "rareelite", worldboss = "boss" }
+function Logic.ClassKind(c) return CLASS_KIND[c] end
+
+-- The highest level that gives no experience to a player of level p
+function Logic.GrayLevel(p)
+	if p <= 5 then return 0 end
+	if p <= 39 then return p - math.floor(p / 10) - 5 end
+	if p <= 59 then return p - math.floor(p / 5) - 1 end
+	return p - 9
+end
+
+-- How hard a unit is for you, as the game colours levels: trivial, easy, even,
+-- hard, veryhard, or skull (a hidden level, ??, or a boss). nil: unknown.
+function Logic.Difficulty(level, playerLevel, boss)
+	if boss or (level and level < 0) then return "skull" end
+	if not (level and playerLevel) then return nil end
+	local d = level - playerLevel
+	if d >= 5 then return "veryhard" end
+	if d >= 3 then return "hard" end
+	if d >= -2 then return "even" end
+	if level > Logic.GrayLevel(playerLevel) then return "easy" end
+	return "trivial"
+end
+
+Logic.DIFFICULTY_COLOR = {
+	trivial = "#9d9d9d", easy = "#40bf40", even = "#ffd100", hard = "#ff8040", veryhard = "#ff2020", skull = "#ff2020",
+}
+
+-- Combat feedback (UNIT_COMBAT's action): "avoid" and the word to show, or
+-- "damage" / "heal" (the amount is shown), or nil for anything else
+local AVOIDED = {
+	MISS = "Miss", DODGE = "Dodge", PARRY = "Parry", BLOCK = "Block", RESIST = "Resist",
+	IMMUNE = "Immune", EVADE = "Evade", DEFLECT = "Deflect", ABSORB = "Absorb", REFLECT = "Reflect",
+}
+function Logic.Feedback(action)
+	if AVOIDED[action] then return "avoid", AVOIDED[action] end
+	if action == "WOUND" then return "damage" end
+	if action == "HEAL" then return "heal" end
+end
+
 -- The crossbar (Gamepad UI) -------------------------------------------------------
 -- Its 32 slots per page are 4 layers of 8: no trigger, L2, R2, L2+R2.
 

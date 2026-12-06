@@ -243,7 +243,10 @@ describe("loading the addon", function()
 		local target = env.FantasticFramesTarget
 		assert.equals("RAGEHOOF BRUTE", target.name:GetText())
 		assert.equals("18.4K · 88%", target.healthText:GetText())
-		assert.equals("ELITE", target.info:GetText())
+		-- (elite: the frame's mark says it, not the info text)
+		assert.equals("", target.info:GetText())
+		assert.is_true(target.marks.elite.frame:IsShown())
+		assert.is_nil(target.marks.rare)
 		assert.truthy(target.extraRight:GetText():find("Moonfire"))
 		assert.is_true(target.castbar:IsShown()) -- (its cast: a bar above the frame)
 		assert.equals("Ground Stomp", target.castbar.label:GetText())
@@ -525,7 +528,60 @@ describe("loading the addon", function()
 		ns.Refresh()
 		tick(0.2)
 		assert.truthy(player.info:GetText():find("^60 · "))
-		assert.truthy(target.info:GetText():find("61 · ", 1, true))
+		assert.truthy(target.info:GetText():find("|cffffd10061|r · ", 1, true)) -- (in its difficulty colour)
+		noErrors()
+	end)
+
+	it("colours the badge by difficulty, with a skull for a boss, and marks it in every theme", function()
+		local level, class = 61, "elite"
+		env.UnitLevel = function(unit) return unit == "target" and level or 60 end
+		env.UnitClassification = function(unit) return unit == "target" and class or "normal" end
+		local ns = loadAll()
+		local target = ns.Units.Frame("Target")
+		target:Show()
+		tick(0.2)
+		assert.is_false(target.portrait.skull:IsShown())
+		assert.equals("61", target.portrait.level:GetText())
+		level, class = -1, "worldboss"
+		tick(0.2)
+		assert.is_true(target.portrait.skull:IsShown())
+		assert.is_false(target.portrait.level:IsShown())
+		assert.is_true(target.marks.boss.frame:IsShown())
+		assert.is_false(target.marks.elite.frame:IsShown())
+		for _, theme in ipairs({ "steampunk", "fantasy", "simple" }) do
+			env.FantasticFramesDB.theme = theme
+			ns.Refresh()
+			tick(0.2)
+		end
+		env.FantasticFramesDB.shape.target = "bar"
+		ns.Refresh()
+		tick(0.2)
+		assert.truthy(target.info:GetText():find("|cffff2020??|r", 1, true))
+		env.FantasticFramesDB.show.classify = false
+		tick(0.2)
+		assert.is_false(target.marks.boss.frame:IsShown())
+		noErrors()
+	end)
+
+	it("shows misses and hits over the portraits, and fades them", function()
+		local ns = loadAll()
+		local player, target = ns.Units.Frame("Player"), ns.Units.Frame("Target")
+		player:Show()
+		target:Show()
+		tick(0.2)
+		fire("UNIT_COMBAT", "target", "DODGE", "", 0, 1)
+		assert.is_true(target.feedback:IsShown())
+		assert.equals("DODGE", target.feedback.text:GetText():upper())
+		fire("UNIT_COMBAT", "player", "WOUND", "CRITICAL", 1234, 1)
+		assert.equals("-" .. ns.Logic.ShortNumber(1234), player.feedback.text:GetText():upper())
+		fire("UNIT_COMBAT", "player", "HEAL", "", 800, 2)
+		assert.equals("+800", player.feedback.text:GetText())
+		fire("UNIT_COMBAT", "player", "ENERGIZE", "", 20, 1)
+		assert.equals("+800", player.feedback.text:GetText())
+		env.GetTime = function() return 102 end
+		tick(0.1)
+		assert.is_false(target.feedback:IsShown())
+		assert.truthy(ns.Units.FeedbackStatus():find("seen", 1, true))
 		noErrors()
 	end)
 

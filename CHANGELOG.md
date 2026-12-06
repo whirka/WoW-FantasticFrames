@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5-beta
+
+- Hits and misses over the portraits of the player, target and focus frames: Dodge, Parry, Miss, Block, Resist and the like, damage in the theme's red and heals in green, bigger for a critical. Can be turned off under Options > Show.
+- Difficulty: the level badge takes the colour the game gives the level (grey, green, yellow, orange, red), and a skull replaces the level when it's ?? or a boss. In the bar shape, the level number takes the colour.
+- Elite, rare and boss enemies are marked on the target and focus frames, in each theme's style: a neon tag (Cyberpunk), a brass plaque and cog (Steampunk), gold or silver wings (Fantasy), a coloured pill (Simple). Can be turned off under Options > Show.
+
 ## 0.1.4-beta
 
 - The target's cast bar, above its frame, with the spell's icon, in the theme (grey when it can't be interrupted). Can be turned off under Options > Show.
