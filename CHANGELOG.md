@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3-beta
+
+- Your level and your target's level show again in the portrait badge (they were hidden behind it), and in the bar shape before the health.
+
 ## 0.1.2-beta
 
 - Incoming heals show on the health bars as a lighter stretch past the health, with the amount ("+2.5K") beside the health text.

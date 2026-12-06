@@ -459,6 +459,23 @@ describe("loading the addon", function()
 		noErrors()
 	end)
 
+	it("shows the level on the player and target frames, in either shape", function()
+		local ns = loadAll()
+		local player, target = ns.Units.Frame("Player"), ns.Units.Frame("Target")
+		player:Show()
+		target:Show()
+		tick(0.2)
+		assert.equals("60", player.portrait.level:GetText())
+		assert.equals("61", target.portrait.level:GetText())
+		env.FantasticFramesDB.shape.player = "bar"
+		env.FantasticFramesDB.shape.target = "bar"
+		ns.Refresh()
+		tick(0.2)
+		assert.truthy(player.info:GetText():find("^60 · "))
+		assert.truthy(target.info:GetText():find("61 · ", 1, true))
+		noErrors()
+	end)
+
 	it("shows incoming heals, and a druid's mana while in a form", function()
 		local heals, ptype = 0, 0
 		env.UnitGetIncomingHeals = function() return heals end

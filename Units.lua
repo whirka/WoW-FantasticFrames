@@ -107,7 +107,11 @@ local function CreatePortrait(b, size)
 	p:SetSize(size, size)
 	p.badge = CreateFrame("Frame", nil, p)
 	p.badge:SetAllPoints()
-	p.level = Skin.Text(p, "head", 6)
+	-- (the level sits on its own frame: on p itself, the badge's frame covered it)
+	p.top = CreateFrame("Frame", nil, p)
+	p.top:SetAllPoints()
+	p.top:SetFrameLevel(p:GetFrameLevel() + 4)
+	p.level = Skin.Text(p.top, "head", 6)
 	p.level:SetPoint("CENTER", 0, 0)
 	p.level:SetJustifyH("CENTER")
 	p.picture = p:CreateTexture(nil, "ARTWORK")
@@ -485,8 +489,10 @@ local function UpdateFrame(b)
 		end
 	end
 	if b.shape == "bar" or b.shape == "focusbar" then
-		-- (no room for the level: the health text takes its place)
-		SafeText(b.info, b.healthText:GetText())
+		-- (the level, then the health text)
+		local text = b.healthText:GetText()
+		local ok, joined = pcall(function() return levelText ~= "" and (levelText .. " · " .. text) or text end)
+		SafeText(b.info, ok and joined or text)
 		Skin.SetColor(b.info, "text")
 	end
 	if b.isParty and pct then b.info:SetText((info ~= "" and info .. " · " or "") .. pct .. "%") end
