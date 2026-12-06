@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4-beta
+
+- The target's cast bar, above its frame, with the spell's icon, in the theme (grey when it can't be interrupted). Can be turned off under Options > Show.
+- The target's debuffs show under its frame, everyone's, in and out of combat. In combat the game doesn't let addons see them, so these are the game's own debuff icons, borrowed from its target frame: they keep the game's look. Can be turned off under Options > Show.
+- Holding L1 + L2 shows the shapeshift wheel over Fantastic Frames' crossbar, instead of bringing back the game's whole crossbar.
+- Fixed: the pet bar and totems could stop updating because of an error at load ("unknown event LEARNED_SPELL_IN_TAB").
+
 ## 0.1.3-beta
 
 - Your level and your target's level show again in the portrait badge (they were hidden behind it), and in the bar shape before the health.

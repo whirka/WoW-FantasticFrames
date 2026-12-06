@@ -87,7 +87,8 @@ end
 function ns.On(event, fn)
 	if not events[event] then
 		events[event] = {}
-		driver:RegisterEvent(event)
+		-- (an event this client doesn't have would stop the calling file loading)
+		if not pcall(driver.RegisterEvent, driver, event) then ns.Log("no such event here: %s", event) end
 	end
 	table.insert(events[event], fn)
 end
@@ -278,8 +279,14 @@ SlashCmdList.FANTASTICFRAMES = function(msg)
 	elseif cmd == "status" or cmd == "debug" then
 		if ns.Status then ns.Status() end
 		return
+	elseif cmd == "borrow" and (arg == "stay" or arg == "move") then
+		-- (a test: leave the game's target frame where the game puts it)
+		db.borrowStay = arg == "stay" or nil
+		ns.Print("the game's target frame: %s. |cffffff00/reload|r to apply.",
+			arg == "stay" and "left where the game puts it" or "moved under ours")
+		return
 	elseif cmd == "dump" then
-		if ns.Crossbar and ns.Crossbar.Dump then ns.Crossbar.Dump() end
+		if ns.Crossbar and ns.Crossbar.Dump then ns.Crossbar.Dump(arg) end
 		return
 	elseif cmd == "reset" then
 		FantasticFramesDB = Logic.FillDefaults({ log = db.log }, ns.DEFAULTS)

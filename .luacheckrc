@@ -56,7 +56,7 @@ read_globals = {
 	"IsKeyDown", "GetCVar", "GetTime",
 
 	-- Actions
-	"GetMacroSpell", "GetSpellBaseCooldown", "GetSpellCooldown", "UnitGetIncomingHeals",
+	"GetMacroSpell", "GetSpellBaseCooldown", "GetSpellCooldown", "UnitGetIncomingHeals", "UnitAura", "UnitDebuff", "AuraUtil", "UnitGUID", "CombatLogGetCurrentEventInfo", "UnitCastingDuration", "UnitChannelDuration",
 	"HasAction", "GetActionTexture", "GetActionCooldown", "GetActionCount", "IsUsableAction",
 	"IsActionInRange", "IsConsumableAction", "IsStackableAction", "GetActionBarPage", "GetBonusBarOffset",
 	"GetActionInfo", "GetShapeshiftForm", "GetComboPoints",

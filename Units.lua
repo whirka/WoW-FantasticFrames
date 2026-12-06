@@ -59,6 +59,15 @@ local function PowerColor(unit)
 	return ns.Color("power")
 end
 
+-- v, or d when v is nil (a secret v is kept: testing it with `or` could fail)
+-- Whether v is nil (a secret isn't: comparing a secret could fail)
+local function Missing(v) return not ns.IsSecret(v) and v == nil end
+
+local function Or(v, d)
+	if ns.IsSecret(v) or v ~= nil then return v end
+	return d
+end
+
 -- Sets a font string to a value that may be secret
 local function SafeText(fs, v)
 	if not pcall(fs.SetText, fs, v) then fs:SetText("") end
@@ -334,17 +343,8 @@ end
 
 local function UpdateTargetExtras(b)
 	local unit = b.unit
-	-- What it's casting
-	local name, _, _, _, endMS = ns.Try(UnitCastingInfo, unit)
-	if not name then name, _, _, _, endMS = ns.Try(UnitChannelInfo, unit) end
-	local cast = ""
-	if name then
-		local ends = ns.Plain(endMS)
-		local left = ends and math.max(0, ends / 1000 - GetTime())
-		cast = left and ("%s %.1fs"):format(ns.Plain(name) or "", left) or name
-	end
-	SafeText(b.extraLeft, cast)
-	Skin.SetColor(b.extraLeft, "accent")
+	-- (what it's casting: its cast bar above the frame, UpdateTargetCast)
+	b.extraLeft:SetText("")
 	-- Your own effects on it, with time left
 	local parts = {}
 	if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
@@ -419,6 +419,77 @@ local function UpdateCombo(b)
 	for i, dot in ipairs(f.pips or {}) do dot:SetAlpha(i <= n and 1 or 0) end
 end
 
+-- The target's cast bar --------------------------------------------------------------
+-- Above the target frame (over the combo points), while it casts or channels.
+-- Times may be secret in combat: then a duration object drives the bar if the
+-- client has them (UnitCastingDuration + SetTimerDuration), else it shows full.
+
+local function BuildTargetCast(b)
+	local c = CreateFrame("Frame", nil, b)
+	c:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 10, 22)
+	c:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", -10, 22)
+	c:SetHeight(20)
+	c:SetFrameLevel(b:GetFrameLevel() + 6)
+	-- (the spell's icon on the left, the name and bar beside it)
+	c.icon = c:CreateTexture(nil, "ARTWORK")
+	c.icon:SetSize(20, 20)
+	c.icon:SetPoint("BOTTOMLEFT", 0, 0)
+	c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	c.label = Skin.Text(c, "head", -2)
+	c.label:SetPoint("TOPLEFT", 24, 0)
+	c.label:SetPoint("TOPRIGHT", -40, 0)
+	c.label:SetJustifyH("LEFT")
+	c.time = Skin.Text(c, "body", -2)
+	c.time:SetPoint("TOPRIGHT", 0, 0)
+	c.bar = Skin.Bar(c, 6)
+	c.bar:SetPoint("BOTTOMLEFT", 24, 0)
+	c.bar:SetPoint("BOTTOMRIGHT")
+	c:Hide()
+	b.castbar = c
+end
+
+local function UpdateTargetCast(b)
+	local c = b.castbar
+	if not c then return end
+	local unit = b.unit
+	local name, _, icon, startMS, endMS, _, _, notInterruptible = ns.Try(UnitCastingInfo, unit)
+	local channel = false
+	if Missing(name) then
+		name, _, icon, startMS, endMS, _, notInterruptible = ns.Try(UnitChannelInfo, unit)
+		channel = not Missing(name)
+	end
+	if not ns.db.show.targetCast or Missing(name) then
+		c:Hide()
+		return
+	end
+	c:Show()
+	if Missing(icon) or not pcall(c.icon.SetTexture, c.icon, icon) then
+		c.icon:SetTexture(134400) -- (the question mark)
+	end
+	SafeText(c.label, name)
+	Skin.SetColor(c.label, "accent")
+	Skin.SetColor(c.time, "accent")
+	if ns.Yes(notInterruptible) then c.bar:SetStatusBarColor(0.55, 0.55, 0.6) else c.bar:SetStatusBarColor(ns.Color("cast")) end
+	local s, e = ns.Plain(startMS), ns.Plain(endMS)
+	if s and e and e > s then
+		local now = GetTime() * 1000
+		local done = Logic.Clamp((now - s) / (e - s), 0, 1)
+		if channel then done = 1 - done end
+		c.bar:SetMinMaxValues(0, 1)
+		c.bar:SetValue(done)
+		c.time:SetText(("%.1f"):format(math.max(0, (e - now) / 1000)))
+		return
+	end
+	-- (secret times: the game's duration object, if this client has them)
+	c.time:SetText("")
+	local fn = channel and UnitChannelDuration or UnitCastingDuration
+	local obj = fn and ns.Try(fn, unit)
+	if not (obj and c.bar.SetTimerDuration and pcall(c.bar.SetTimerDuration, c.bar, obj)) then
+		c.bar:SetMinMaxValues(0, 1)
+		c.bar:SetValue(1)
+	end
+end
+
 local function UpdateFrame(b)
 	if not ns.Yes(b:IsVisible()) then return end
 	local unit = b.unit
@@ -454,8 +525,8 @@ local function UpdateFrame(b)
 
 	-- Health
 	local cur, max = ns.Try(UnitHealth, unit), ns.Try(UnitHealthMax, unit)
-	pcall(b.health.SetMinMaxValues, b.health, 0, max or 1)
-	pcall(b.health.SetValue, b.health, cur or 0)
+	pcall(b.health.SetMinMaxValues, b.health, 0, Or(max, 1))
+	pcall(b.health.SetValue, b.health, Or(cur, 0))
 	local pc, pm = ns.Plain(cur), ns.Plain(max)
 	local pct = (pc and pm) and Logic.Percent(pc, pm) or nil
 	b.health:SetStatusBarColor(HealthColor(b, pct))
@@ -480,7 +551,7 @@ local function UpdateFrame(b)
 	if healOn then
 		local w = ns.Plain(b.health:GetWidth())
 		if w and w > 0 then b.heal:SetWidth(w) end
-		pcall(b.heal.SetMinMaxValues, b.heal, 0, max or 1)
+		pcall(b.heal.SetMinMaxValues, b.heal, 0, Or(max, 1))
 		pcall(b.heal.SetValue, b.heal, incoming)
 		local r, g, bl = HealthColor(b, pct)
 		b.heal:SetStatusBarColor(math.min(1, r + 0.35), math.min(1, g + 0.35), math.min(1, bl + 0.35), 0.6)
@@ -500,8 +571,8 @@ local function UpdateFrame(b)
 	-- Power
 	if b.power:IsShown() then
 		local p, pmax = ns.Try(UnitPower, unit), ns.Try(UnitPowerMax, unit)
-		pcall(b.power.SetMinMaxValues, b.power, 0, pmax or 1)
-		pcall(b.power.SetValue, b.power, p or 0)
+		pcall(b.power.SetMinMaxValues, b.power, 0, Or(pmax, 1))
+		pcall(b.power.SetValue, b.power, Or(p, 0))
 		b.power:SetStatusBarColor(PowerColor(unit))
 	end
 	if b.mana then
@@ -510,14 +581,17 @@ local function UpdateFrame(b)
 		local on = b.manaRoom and ptype ~= nil and ptype ~= 0
 		b.mana:SetShown(on and true or false)
 		if on then
-			pcall(b.mana.SetMinMaxValues, b.mana, 0, ns.Try(UnitPowerMax, unit, 0) or 1)
-			pcall(b.mana.SetValue, b.mana, ns.Try(UnitPower, unit, 0) or 0)
+			pcall(b.mana.SetMinMaxValues, b.mana, 0, Or(ns.Try(UnitPowerMax, unit, 0), 1))
+			pcall(b.mana.SetValue, b.mana, Or(ns.Try(UnitPower, unit, 0), 0))
 			b.mana:SetStatusBarColor(ns.Color("mana")) -- (always a blue, whatever the theme's power colour)
 		end
 	end
 
 	if b.key == "Target" and b.shape == "portrait" then UpdateTargetExtras(b) end
-	if b.key == "Target" then UpdateCombo(b) end
+	if b.key == "Target" then
+		UpdateCombo(b)
+		UpdateTargetCast(b)
+	end
 	UpdatePortrait(b)
 end
 
@@ -530,6 +604,7 @@ local function Restyle(b)
 	Skin.StyleBar(b.health)
 	Skin.StyleBar(b.power)
 	if b.mana then Skin.StyleBar(b.mana) end
+	if b.castbar then Skin.StyleBar(b.castbar.bar) end
 	LayoutRegions(b)
 	b.portraitDirty = true
 	local size = SIZE[b.shape]
@@ -644,7 +719,7 @@ end
 
 ns.OnLogin(function()
 	NewUnitFrame("Player", "player", "player", { portrait = true, mana = true })
-	NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true })
+	BuildTargetCast(NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true }))
 	NewUnitFrame("ToT", "targettarget", "tot", { compact = true })
 	NewUnitFrame("Focus", "focus", "focus", { portrait = true })
 	NewUnitFrame("Pet", "pet", "pet", { compact = true })
@@ -674,8 +749,17 @@ local function RefreshAll()
 end
 ns.OnRefresh(RefreshAll)
 
+local failed = {} -- [key] = true once its error is logged
+
+-- (each frame on its own: one frame's error mustn't stop the others updating)
 local function UpdateAll()
-	for _, key in ipairs(order) do UpdateFrame(frames[key]) end
+	for _, key in ipairs(order) do
+		local ok, err = pcall(UpdateFrame, frames[key])
+		if not ok and not failed[key] then
+			failed[key] = true
+			ns.Log("%s frame update: %s", key, tostring(err))
+		end
+	end
 end
 
 ns.Every(0.1, function()

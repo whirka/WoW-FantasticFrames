@@ -267,14 +267,8 @@ local function Build()
 	MakeMini(2, 0)
 	MakeMini(3, CLUSTER_X)
 	ReadBindings()
-	local wasWheel = false
 	bar:SetScript("OnUpdate", function()
 		local l2, r2 = Triggers()
-		if wheel ~= wasWheel then
-			wasWheel = wheel
-			bar:SetAlpha(wheel and 0 or 1)
-			if ns.Blizzard.CrossbarAlpha then ns.Blizzard.CrossbarAlpha() end
-		end
 		local now = Logic.Layer(l2, r2)
 		if now ~= layer then
 			layer = now
@@ -343,19 +337,34 @@ local function Describe(f)
 		local kind, id = ns.Try(GetActionInfo, action)
 		parts[#parts + 1] = ("-> %s %s"):format(tostring(ns.Plain(kind)), tostring(ns.Plain(id)))
 	end
+	-- (also: its table fields' names, whether it's shown, its alpha)
+	local keys = {}
+	for k, v in pairs(f) do
+		if type(k) == "string" and type(v) == "table" and k ~= "__index" then keys[#keys + 1] = k end
+	end
+	if #keys > 0 then parts[#parts + 1] = "{" .. table.concat(keys, ",") .. "}" end
+	parts[#parts + 1] = ("shown=%s alpha=%s"):format(tostring(ns.Plain(ns.Try(f.IsShown, f))),
+		tostring(ns.Plain(ns.Try(f.GetAlpha, f))))
 	return table.concat(parts, " ")
 end
 
-local function DumpFrame(f, depth, count)
-	if type(f) ~= "table" or depth > 4 or count[1] > 120 then return end
+local function DumpFrame(f, depth, count, maxDepth)
+	if type(f) ~= "table" or depth > (maxDepth or 4) or count[1] > 120 then return end
 	count[1] = count[1] + 1
 	ns.Log("%s%s", ("  "):rep(depth), Describe(f))
 	if f.GetChildren then
-		for _, child in ipairs({ f:GetChildren() }) do DumpFrame(child, depth + 1, count) end
+		for _, child in ipairs({ f:GetChildren() }) do DumpFrame(child, depth + 1, count, maxDepth) end
 	end
 end
 
-function Crossbar.Dump()
+-- /ff dump: the game's target frame (where its debuff icons are);
+-- /ff dump crossbar: the game's crossbar and the form slots
+function Crossbar.Dump(what)
+	if what ~= "crossbar" then
+		if ns.Blizzard and ns.Blizzard.DumpTarget then ns.Blizzard.DumpTarget() end
+		ns.Print("written to the log. Now hold L1 + L2 for a second, then |cffffff00/reload|r and tell Claude.")
+		return
+	end
 	local offset = ns.Plain(ns.Try(GetBonusBarOffset))
 	ns.Log("dump: bonus offset %s, form %s, page %s", tostring(offset),
 		tostring(ns.Plain(ns.Try(GetShapeshiftForm))), tostring(Page()))
