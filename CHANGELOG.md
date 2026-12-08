@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6-beta
+
+- A PvP badge on your frame while you're flagged for PvP: two crossed swords in a small socket in the theme. Can be turned off under Options > Show.
+
 ## 0.1.5-beta
 
 - Hits and misses over the portraits of the player, target and focus frames: Dodge, Parry, Miss, Block, Resist and the like, damage in the theme's red and heals in green, bigger for a critical. Can be turned off under Options > Show.

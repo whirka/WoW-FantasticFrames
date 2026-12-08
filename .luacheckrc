@@ -66,7 +66,7 @@ read_globals = {
 
 	-- Units
 	"UnitExists", "UnitName", "UnitClass", "UnitLevel", "UnitClassification", "UnitIsPlayer",
-	"UnitCanAttack", "UnitIsTapDenied", "UnitIsConnected", "UnitIsDeadOrGhost", "UnitGroupRolesAssigned",
+	"UnitCanAttack", "UnitIsTapDenied", "UnitIsConnected", "UnitIsPVP", "UnitIsPVPFreeForAll", "UnitIsDeadOrGhost", "UnitGroupRolesAssigned",
 	"UnitHealth", "UnitHealthMax", "UnitPower", "UnitPowerMax", "UnitPowerType",
 	"UnitCastingInfo", "UnitChannelInfo", "UnitXP", "UnitXPMax", "GetXPExhaustion",
 }

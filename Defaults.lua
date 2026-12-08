@@ -30,6 +30,7 @@ ns.DEFAULTS = {
 		targetCast = true, -- the target's cast bar, above its frame
 		feedback = true, -- misses, dodges, hits and heals over the portraits
 		classify = true, -- elite, rare and boss marks on the target and focus frames
+		pvp = true, -- a badge on your frame while you're flagged for PvP
 		mana = true, -- a druid's mana under the player frame's power bar, in forms
 	},
 	-- Which of the game's own frames are hidden (needs a /reload to bring one back)

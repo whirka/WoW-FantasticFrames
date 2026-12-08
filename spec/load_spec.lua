@@ -563,6 +563,32 @@ describe("loading the addon", function()
 		noErrors()
 	end)
 
+	it("shows a PvP badge on your frame while you're flagged, in every theme", function()
+		local flagged = false
+		env.UnitIsPVP = function(unit) return unit == "player" and flagged end
+		env.UnitIsPVPFreeForAll = function() return false end
+		local ns = loadAll()
+		local player = ns.Units.Frame("Player")
+		player:Show()
+		tick(0.2)
+		assert.is_false(player.pvp:IsShown())
+		flagged = true
+		for _, theme in ipairs({ "cyberpunk", "steampunk", "fantasy", "simple" }) do
+			env.FantasticFramesDB.theme = theme
+			ns.Refresh()
+			tick(0.2)
+			assert.is_true(player.pvp:IsShown())
+		end
+		env.FantasticFramesDB.shape.player = "bar"
+		ns.Refresh()
+		tick(0.2)
+		assert.is_true(player.pvp:IsShown())
+		env.FantasticFramesDB.show.pvp = false
+		tick(0.2)
+		assert.is_false(player.pvp:IsShown())
+		noErrors()
+	end)
+
 	it("shows misses and hits over the portraits, and fades them", function()
 		local ns = loadAll()
 		local player, target = ns.Units.Frame("Player"), ns.Units.Frame("Target")

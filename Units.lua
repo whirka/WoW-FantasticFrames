@@ -804,6 +804,81 @@ function Units.FeedbackStatus()
 	return "combat feedback: " .. (feedbackSeen and "UNIT_COMBAT seen" or "no UNIT_COMBAT yet this session")
 end
 
+-- PvP badge ---------------------------------------------------------------------------
+-- Two crossed swords in a small themed socket, on your frame while you're
+-- flagged for PvP (approved board "PvP badge", option A, 2026-12-07).
+
+local PVP_SIZE = 24
+
+-- A bar of `len` x `thick` turned `deg` degrees, centred at x, y
+local function Stroke(f, color, len, thick, deg, x, y, sub)
+	local t = Skin.Rect(f, color, "ARTWORK", sub)
+	t:SetSize(len, thick)
+	t:SetPoint("CENTER", x, y)
+	if t.SetRotation then t:SetRotation(math.rad(deg)) end
+	return t
+end
+
+local function BuildPvpBadge(f, theme)
+	local size = PVP_SIZE
+	local blade, hilt = theme.text, theme.border
+	if theme.style == "neon" then
+		blade, hilt = theme.border, theme.border2
+	elseif theme.style == "flat" then
+		hilt = theme.dim
+	end
+	-- The socket
+	if theme.style == "brass" then
+		Skin.Disc(f, theme.border, size + 4, "BORDER", 0):SetPoint("CENTER")
+		Skin.Disc(f, theme.bg, size, "BORDER", 1):SetPoint("CENTER")
+	elseif theme.style == "gold" then
+		Skin.Diamond(f, theme.border2, size + 10, "BORDER", 0):SetPoint("CENTER")
+		Skin.Diamond(f, theme.border, size + 7, "BORDER", 1):SetPoint("CENTER")
+		Skin.Diamond(f, theme.bg, size + 3, "BORDER", 2):SetPoint("CENTER")
+	else
+		local edge = Skin.Rect(f, theme.style == "neon" and theme.border or theme.dim, "BORDER", 0)
+		edge:SetSize(size + 2, size + 2)
+		edge:SetPoint("CENTER")
+		local hole = Skin.Rect(f, theme.bg, "BORDER", 1)
+		hole:SetSize(size, size)
+		hole:SetPoint("CENTER")
+	end
+	-- The swords: blades corner to corner, a crossguard and pommel at each lower end
+	Stroke(f, blade, 15, 2, -45, -0.75, 0.75, 0)
+	Stroke(f, blade, 15, 2, 45, 0.75, 0.75, 0)
+	Stroke(f, hilt, 6, 2, 45, 4, -4, 1)
+	Stroke(f, hilt, 6, 2, -45, -4, -4, 1)
+	for _, x in ipairs({ 6.5, -6.5 }) do
+		Skin.Disc(f, hilt, 4, "ARTWORK", 2):SetPoint("CENTER", x, -6.5)
+	end
+end
+
+local function BuildPvp(b)
+	local f = CreateFrame("Frame", nil, b)
+	f:SetSize(PVP_SIZE + 4, PVP_SIZE + 4)
+	f:SetFrameLevel(b:GetFrameLevel() + 8)
+	f.badge = CreateFrame("Frame", nil, f)
+	f.badge:SetAllPoints()
+	f:Hide()
+	b.pvp = f
+end
+
+local function UpdatePvp(b)
+	local f = b.pvp
+	if not f then return end
+	local on = ns.db.show.pvp and (ns.Yes(ns.Try(UnitIsPVP, b.unit)) or ns.Yes(ns.Try(UnitIsPVPFreeForAll, b.unit)))
+	f:SetShown(on and true or false)
+	if not on then return end
+	Skin.Themed(f.badge, BuildPvpBadge, 0)
+	-- (on the portrait's lower outer corner; in the other shapes, the frame's top-left corner)
+	f:ClearAllPoints()
+	if b.shape == "portrait" and b.portrait and b.portrait:IsShown() then
+		f:SetPoint("CENTER", b.portrait, "BOTTOMLEFT", 2, 4)
+	else
+		f:SetPoint("CENTER", b, "TOPLEFT", 2, -2)
+	end
+end
+
 local function UpdateFrame(b)
 	if not ns.Yes(b:IsVisible()) then return end
 	local unit = b.unit
@@ -911,6 +986,7 @@ local function UpdateFrame(b)
 		UpdateTargetCast(b)
 	end
 	UpdatePortrait(b)
+	UpdatePvp(b)
 end
 
 -- Restyles one frame for the theme and shape (sizes: out of combat)
@@ -1036,7 +1112,9 @@ end
 -- Setup -------------------------------------------------------------------------------
 
 ns.OnLogin(function()
-	BuildFeedback(NewUnitFrame("Player", "player", "player", { portrait = true, mana = true }))
+	local player = NewUnitFrame("Player", "player", "player", { portrait = true, mana = true })
+	BuildFeedback(player)
+	BuildPvp(player)
 	local target = NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true, marks = true })
 	BuildTargetCast(target)
 	BuildFeedback(target)
