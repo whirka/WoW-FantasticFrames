@@ -343,3 +343,53 @@ function Slots.OnEnter(btn)
 	GameTooltip:SetOwner(btn, "ANCHOR_TOP")
 	if pcall(GameTooltip.SetAction, GameTooltip, btn.ffAction) then GameTooltip:Show() end
 end
+
+-- Dragging -----------------------------------------------------------------------
+-- Drop a spell, item or macro on a slot to put it in that action slot (what
+-- was there goes onto the cursor, so ranks and spells can be swapped), or drag
+-- one off. Out of combat only. With the game's "Lock Action Bars" on, picking
+-- one off needs Shift, as on the game's own bars.
+
+local dragFailed = false
+
+local function Locked()
+	local on = ns.Try(GetCVarBool, "lockActionBars")
+	if on == nil then on = ns.Try(GetCVar, "lockActionBars") == "1" end
+	return ns.Yes(on)
+end
+
+local function Act(fn, btn)
+	local action = btn.ffAction
+	if not action or ns.Yes(InCombatLockdown()) then return end
+	local ok, err = pcall(fn, action)
+	if not ok and not dragFailed then
+		dragFailed = true
+		ns.Log("action drag: %s", tostring(err))
+	end
+	if btn.ffRefresh then btn.ffRefresh() end
+end
+
+local function OnReceiveDrag(btn)
+	if GetCursorInfo() then Act(PlaceAction, btn) end
+end
+
+local function OnDragStart(btn)
+	if Locked() and not IsShiftKeyDown() then return end
+	if ns.Yes(ns.Try(HasAction, btn.ffAction or 0)) then Act(PickupAction, btn) end
+end
+
+-- (a click while holding something drops it, too: only on our plain frames,
+-- a secure button's click uses its action)
+local function OnMouseUp(btn)
+	if GetCursorInfo() then Act(PlaceAction, btn) end
+end
+
+-- refresh: called after a change, to redraw the bar at once
+function Slots.EnableDrag(btn, refresh)
+	btn:EnableMouse(true)
+	btn:RegisterForDrag("LeftButton")
+	btn:SetScript("OnDragStart", OnDragStart)
+	btn:SetScript("OnReceiveDrag", OnReceiveDrag)
+	if btn:GetObjectType() ~= "Button" then btn:SetScript("OnMouseUp", OnMouseUp) end
+	btn.ffRefresh = refresh
+end

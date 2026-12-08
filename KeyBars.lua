@@ -66,6 +66,9 @@ local function MakeMini(i, x)
 		local s = CreateFrame("Frame", nil, m)
 		Slots.Decorate(s, MINI, { mini = true, alt = k > 6 })
 		s:SetPoint("BOTTOMLEFT", (k - 1) * (MINI + MINI_GAP) + (k > 6 and 6 or 0), 0)
+		s:SetScript("OnEnter", Slots.OnEnter)
+		s:SetScript("OnLeave", GameTooltip_Hide)
+		Slots.EnableDrag(s, function() KeyBars.Update() end)
 		m.slots[k] = s
 	end
 	minis[i] = m
@@ -90,6 +93,7 @@ local function Build()
 		SecureHandlerWrapScript(b, "OnClick", header, CLICK_PRE)
 		b:SetScript("OnEnter", Slots.OnEnter)
 		b:SetScript("OnLeave", GameTooltip_Hide)
+		Slots.EnableDrag(b, function() KeyBars.Update() end)
 		header:SetFrameRef("b" .. i, b)
 		buttons[i] = b
 	end

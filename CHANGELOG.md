@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7-beta
+
+- Drag spells, items and macros onto the action bar's slots, big or small, to place them; what was there is picked up, so you can swap a spell for a new rank or another spell. Drag one off to pick it up (with Shift while the game's Lock Action Bars is on). Out of combat only.
+
 ## 0.1.6-beta
 
 - A PvP badge on your frame while you're flagged for PvP: two crossed swords in a small socket in the theme. Can be turned off under Options > Show.

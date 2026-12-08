@@ -224,9 +224,9 @@ local function MakeCluster(cluster, sign)
 		Slots.Decorate(s, BIG, { alt = cluster == "face", glyph = glyph })
 		local o = OFFSET[dir]
 		s:SetPoint("CENTER", bar, "BOTTOM", sign * CLUSTER_X + o[1] * STEP, CLUSTER_Y + o[2] * STEP)
-		s:EnableMouse(true)
 		s:SetScript("OnEnter", Slots.OnEnter)
 		s:SetScript("OnLeave", GameTooltip_Hide)
+		Slots.EnableDrag(s, function() Crossbar.Update() end)
 		big[cluster .. "-" .. dir] = s
 	end
 	return centre
@@ -250,6 +250,9 @@ local function MakeMini(i, x)
 		local s = CreateFrame("Frame", nil, m)
 		Slots.Decorate(s, MINI, { mini = true, alt = k > 4 })
 		s:SetPoint("BOTTOMLEFT", (k - 1) * (MINI + MINI_GAP) + (k > 4 and 6 or 0), 0)
+		s:SetScript("OnEnter", Slots.OnEnter)
+		s:SetScript("OnLeave", GameTooltip_Hide)
+		Slots.EnableDrag(s, function() Crossbar.Update() end)
 		m.slots[k] = s
 	end
 	minis[i] = m

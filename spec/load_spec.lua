@@ -301,6 +301,30 @@ describe("loading the addon", function()
 		noErrors()
 	end)
 
+	it("puts a dragged spell in a slot and picks one up, out of combat only", function()
+		local placed, picked, cursor, combat = {}, {}, nil, false
+		env.GetCursorInfo = function() return cursor end
+		env.PlaceAction = function(slot) table.insert(placed, slot) end
+		env.PickupAction = function(slot) table.insert(picked, slot) end
+		env.HasAction = function() return true end
+		env.InCombatLockdown = function() return combat end
+		env.GetCVarBool = function() return false end
+		loadAll()
+		tick(0.3)
+		local b = env.FantasticFramesKeyButton3
+		local slot = b.ffAction
+		assert.truthy(slot)
+		cursor = "spell"
+		b:GetScript("OnReceiveDrag")(b)
+		assert.same({ slot }, placed)
+		b:GetScript("OnDragStart")(b)
+		assert.same({ slot }, picked)
+		combat = true
+		b:GetScript("OnReceiveDrag")(b)
+		assert.equals(1, #placed)
+		noErrors()
+	end)
+
 	it("runs the crossbar, following the triggers, and fades out the game's", function()
 		addGamepad()
 		local ns = loadAll()

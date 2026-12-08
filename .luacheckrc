@@ -53,7 +53,7 @@ read_globals = {
 
 	-- Bindings, input, combat
 	"ClearOverrideBindings", "SetOverrideBindingClick", "GetBindingKey", "InCombatLockdown",
-	"IsKeyDown", "GetCVar", "GetTime",
+	"IsKeyDown", "GetCVar", "GetCVarBool", "IsShiftKeyDown", "GetCursorInfo", "PlaceAction", "PickupAction", "GetTime",
 
 	-- Actions
 	"GetMacroSpell", "GetSpellBaseCooldown", "GetSpellCooldown", "UnitGetIncomingHeals", "UnitAura", "UnitDebuff", "AuraUtil", "UnitGUID", "CombatLogGetCurrentEventInfo", "UnitCastingDuration", "UnitChannelDuration",
