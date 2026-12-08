@@ -870,15 +870,140 @@ local function UpdatePvp(b)
 	f:SetShown(on and true or false)
 	if not on then return end
 	Skin.Themed(f.badge, BuildPvpBadge, 0)
-	-- (on the portrait's lower outer corner; in the other shapes, the frame's top-left corner)
+	-- (on the portrait's lower outer corner; in the other shapes, the frame's bottom-left corner:
+	-- the top corners are the in-combat burst's)
 	f:ClearAllPoints()
 	if b.shape == "portrait" and b.portrait and b.portrait:IsShown() then
 		f:SetPoint("CENTER", b.portrait, "BOTTOMLEFT", 2, 4)
 	else
-		f:SetPoint("CENTER", b, "TOPLEFT", 2, -2)
+		f:SetPoint("CENTER", b, "BOTTOMLEFT", 2, 2)
 	end
 end
 
+-- In combat ---------------------------------------------------------------------------
+-- While the unit is in combat: a burst beating like a heart in a themed socket
+-- on the portrait's top outer corner, and the frame's edge breathing red with
+-- it (approved board "In combat", option D, 2026-12-08).
+
+local COMBAT_SIZE = 26
+local COMBAT_HOT = { neon = "#ff2b4a", brass = "#ff6a1a", gold = "#e0323c", flat = "#e5484d" }
+local BEAT = 1.1 -- seconds per heartbeat
+
+local function HotOf(theme) return COMBAT_HOT[theme.style] or "#ff3030" end
+
+local function BuildCombatSocket(f, theme)
+	local size = COMBAT_SIZE
+	if theme.style == "brass" then
+		Skin.Disc(f, theme.border, size + 4, "BORDER", 0):SetPoint("CENTER")
+		Skin.Disc(f, theme.bg, size, "BORDER", 1):SetPoint("CENTER")
+	elseif theme.style == "gold" then
+		Skin.Diamond(f, theme.border2, size + 10, "BORDER", 0):SetPoint("CENTER")
+		Skin.Diamond(f, theme.border, size + 7, "BORDER", 1):SetPoint("CENTER")
+		Skin.Diamond(f, theme.bg, size + 3, "BORDER", 2):SetPoint("CENTER")
+	else
+		local edge = Skin.Rect(f, theme.style == "neon" and HotOf(theme) or theme.dim, "BORDER", 0)
+		edge:SetSize(size + 2, size + 2)
+		edge:SetPoint("CENTER")
+		local hole = Skin.Rect(f, theme.bg, "BORDER", 1)
+		hole:SetSize(size, size)
+		hole:SetPoint("CENTER")
+	end
+	-- (the socket's glow: a soft square of the hot colour behind it, pulsed with the beat)
+	if theme.style == "brass" then
+		f.glow = Skin.Disc(f, HotOf(theme), size + 12, "BACKGROUND", 0)
+	elseif theme.style == "gold" then
+		f.glow = Skin.Diamond(f, HotOf(theme), size + 16, "BACKGROUND", 0)
+	else
+		f.glow = Skin.Rect(f, HotOf(theme), "BACKGROUND", 0)
+		f.glow:SetSize(size + 10, size + 10)
+	end
+	f.glow:SetPoint("CENTER")
+end
+
+-- The burst: an eight-pointed star (two squares, one turned) with a pale heart
+local function BuildBurst(f, theme)
+	local hot = HotOf(theme)
+	local a = Skin.Rect(f, hot, "ARTWORK", 0)
+	a:SetSize(13, 13)
+	a:SetPoint("CENTER")
+	local d = Skin.Diamond(f, hot, 13, "ARTWORK", 0)
+	d:SetPoint("CENTER")
+	for _, deg in ipairs({ 0, 90 }) do
+		local ray = Skin.Rect(f, hot, "ARTWORK", 1)
+		ray:SetSize(20, 3)
+		ray:SetPoint("CENTER")
+		if ray.SetRotation then ray:SetRotation(math.rad(deg + 22.5)) end
+		local ray2 = Skin.Rect(f, hot, "ARTWORK", 1)
+		ray2:SetSize(20, 3)
+		ray2:SetPoint("CENTER")
+		if ray2.SetRotation then ray2:SetRotation(math.rad(deg - 22.5)) end
+	end
+	Skin.Disc(f, "#fff3d6", 7, "ARTWORK", 2):SetPoint("CENTER")
+end
+
+-- The frame's edge: a line of the hot colour and a wider, fainter one outside it
+local function BuildCombatEdge(f, theme)
+	local hot = HotOf(theme)
+	Skin.Border(f, hot, 2, -1, "OVERLAY", 6)
+	local r, g, bl = Logic.Hex(hot)
+	local outer = Skin.Border(f, hot, 3, -4, "OVERLAY", 5)
+	if type(outer) == "table" and outer[1] then
+		for _, t in ipairs(outer) do t:SetVertexColor(r, g, bl, 0.35) end
+	end
+end
+
+-- A heartbeat: two quick beats, then rest (0..1)
+local function Beat(t)
+	local x = (t % BEAT) / BEAT
+	local function bump(c, w) local d = (x - c) / w return math.max(0, 1 - d * d) end
+	return math.min(1, bump(0.14, 0.12) + 0.7 * bump(0.42, 0.12))
+end
+
+local function BuildCombat(b)
+	local f = CreateFrame("Frame", nil, b)
+	f:SetSize(COMBAT_SIZE + 12, COMBAT_SIZE + 12)
+	f:SetFrameLevel(b:GetFrameLevel() + 9)
+	f.socket = CreateFrame("Frame", nil, f)
+	f.socket:SetAllPoints()
+	f.burst = CreateFrame("Frame", nil, f)
+	f.burst:SetSize(COMBAT_SIZE, COMBAT_SIZE)
+	f.burst:SetPoint("CENTER")
+	f.burst:SetFrameLevel(f:GetFrameLevel() + 2)
+	f.edge = CreateFrame("Frame", nil, b)
+	f.edge:SetAllPoints(b)
+	f.edge:SetFrameLevel(b:GetFrameLevel() + 7)
+	f.edge:Hide()
+	f:SetScript("OnUpdate", function(self)
+		local k = Beat(GetTime())
+		self.burst:SetScale(0.82 + 0.3 * k)
+		self.burst:SetAlpha(0.7 + 0.3 * k)
+		if self.deco and self.deco.glow then self.deco.glow:SetAlpha(0.15 + 0.45 * k) end
+		self.edge:SetAlpha(0.25 + 0.75 * k)
+	end)
+	f:Hide()
+	b.combat = f
+end
+
+local function UpdateCombat(b)
+	local f = b.combat
+	if not f then return end
+	local on = ns.db.show.combat and ns.Yes(ns.Try(UnitAffectingCombat, b.unit))
+	f:SetShown(on and true or false)
+	f.edge:SetShown(on and true or false)
+	if not on then return end
+	f.deco = Skin.Themed(f.socket, BuildCombatSocket, 0)
+	Skin.Themed(f.burst, BuildBurst, 0)
+	Skin.Themed(f.edge, BuildCombatEdge, 0)
+	-- (the portrait's top outer corner; in the other shapes, the frame's)
+	local corner = b.mirror and "TOPRIGHT" or "TOPLEFT"
+	local sx = b.mirror and -1 or 1
+	f:ClearAllPoints()
+	if b.shape == "portrait" and b.portrait and b.portrait:IsShown() then
+		f:SetPoint("CENTER", b.portrait, corner, 2 * sx, -4)
+	else
+		f:SetPoint("CENTER", b, corner, 2 * sx, -2)
+	end
+end
 local function UpdateFrame(b)
 	if not ns.Yes(b:IsVisible()) then return end
 	local unit = b.unit
@@ -987,6 +1112,7 @@ local function UpdateFrame(b)
 	end
 	UpdatePortrait(b)
 	UpdatePvp(b)
+	UpdateCombat(b)
 end
 
 -- Restyles one frame for the theme and shape (sizes: out of combat)
@@ -1115,9 +1241,11 @@ ns.OnLogin(function()
 	local player = NewUnitFrame("Player", "player", "player", { portrait = true, mana = true })
 	BuildFeedback(player)
 	BuildPvp(player)
+	BuildCombat(player)
 	local target = NewUnitFrame("Target", "target", "target", { portrait = true, mirror = true, combo = true, marks = true })
 	BuildTargetCast(target)
 	BuildFeedback(target)
+	BuildCombat(target)
 	NewUnitFrame("ToT", "targettarget", "tot", { compact = true })
 	BuildFeedback(NewUnitFrame("Focus", "focus", "focus", { portrait = true, marks = true }))
 	NewUnitFrame("Pet", "pet", "pet", { compact = true })

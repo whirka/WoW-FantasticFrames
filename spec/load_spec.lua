@@ -613,6 +613,40 @@ describe("loading the addon", function()
 		noErrors()
 	end)
 
+	it("marks the player and target frames while they're in combat, in every theme", function()
+		local fighting = {}
+		env.UnitAffectingCombat = function(unit) return fighting[unit] or false end
+		local ns = loadAll()
+		local player, target = ns.Units.Frame("Player"), ns.Units.Frame("Target")
+		player:Show()
+		target:Show()
+		tick(0.2)
+		assert.is_false(player.combat:IsShown())
+		assert.is_false(target.combat:IsShown())
+		fighting.target = true
+		tick(0.2)
+		assert.is_false(player.combat:IsShown())
+		assert.is_true(target.combat:IsShown())
+		assert.is_true(target.combat.edge:IsShown())
+		fighting.player = true
+		for _, theme in ipairs({ "cyberpunk", "steampunk", "fantasy", "simple" }) do
+			env.FantasticFramesDB.theme = theme
+			ns.Refresh()
+			tick(0.2)
+			assert.is_true(player.combat:IsShown())
+			player.combat:GetScript("OnUpdate")(player.combat, 0.05)
+		end
+		env.FantasticFramesDB.shape.player = "bar"
+		ns.Refresh()
+		tick(0.2)
+		assert.is_true(player.combat:IsShown())
+		env.FantasticFramesDB.show.combat = false
+		tick(0.2)
+		assert.is_false(player.combat:IsShown())
+		assert.is_false(target.combat.edge:IsShown())
+		noErrors()
+	end)
+
 	it("shows misses and hits over the portraits, and fades them", function()
 		local ns = loadAll()
 		local player, target = ns.Units.Frame("Player"), ns.Units.Frame("Target")

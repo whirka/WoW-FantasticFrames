@@ -215,7 +215,7 @@ local SHOW = {
 	{ "buffs", "Frame around your buffs" }, { "tooltips", "Tooltips in the theme" },
 	{ "heals", "Incoming heals on health bars" }, { "targetDebuffs", "Debuffs under the target" },
 	{ "targetCast", "Target's cast bar" }, { "mana", "Druid mana in forms" },
-	{ "feedback", "Hits and misses on portraits" }, { "classify", "Elite, rare and boss marks" }, { "pvp", "PvP badge on your frame" },
+	{ "feedback", "Hits and misses on portraits" }, { "classify", "Elite, rare and boss marks" }, { "pvp", "PvP badge on your frame" }, { "combat", "In-combat marker" },
 }
 for _, s in ipairs(SHOW) do
 	Check(s[2], nil, function() return db().show[s[1]] end, function(v) db().show[s[1]] = v end)

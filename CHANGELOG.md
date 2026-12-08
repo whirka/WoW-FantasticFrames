@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8-beta
+
+- An in-combat marker on your frame and the target's while either is in combat: a burst beating like a heart on the portrait's top corner, and the frame's edge pulsing red with it. Can be turned off under Options > Show.
+
 ## 0.1.7-beta
 
 - Drag spells, items and macros onto the action bar's slots, big or small, to place them; what was there is picked up, so you can swap a spell for a new rank or another spell. Drag one off to pick it up (with Shift while the game's Lock Action Bars is on). Out of combat only.
