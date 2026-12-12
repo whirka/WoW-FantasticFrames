@@ -209,6 +209,36 @@ local GLYPH = {
 }
 function Logic.PadGlyph(key) return key and GLYPH[key:match("([^-]+)$")] end
 
+-- The face buttons' labels by pad style (the game's own names for them):
+-- Shapes (PlayStation), Letters (Xbox, and any pad the game doesn't know:
+-- "Generic") and Reverse (Nintendo: A and B, X and Y swapped).
+Logic.PAD_STYLES = { "Shapes", "Letters", "Reverse" }
+local FACE_LETTER = {
+	Letters = { cross = "A", circle = "B", square = "X", triangle = "Y" },
+	Reverse = { cross = "B", circle = "A", square = "Y", triangle = "X" },
+}
+-- (Xbox's colours by letter; Nintendo's buttons are all one grey)
+local LETTER_COLOR = { A = "#5ed65e", B = "#ff5e5e", X = "#5ea8ff", Y = "#ffd040" }
+
+-- The style to draw: the one set in the options, else the pad's, else Letters
+function Logic.PadStyle(setting, detected)
+	for _, s in ipairs(Logic.PAD_STYLES) do
+		if setting == s then return s end
+	end
+	for _, s in ipairs(Logic.PAD_STYLES) do
+		if detected == s then return s end
+	end
+	return "Letters"
+end
+
+-- The letter and colour for a face glyph (Logic.PadGlyph) in a lettered
+-- style, or nil (shapes, and the D-pad, are drawn)
+function Logic.GlyphLetter(kind, style)
+	local letter = FACE_LETTER[style] and FACE_LETTER[style][kind]
+	if not letter then return nil end
+	return letter, style == "Reverse" and "#d8d8d8" or LETTER_COLOR[letter]
+end
+
 -- What the game keeps a face button for when it's pressed alone
 local RESERVED = { PAD1 = "Jump", PAD3 = "Interact", PAD2 = "Cancel" }
 function Logic.ReservedLabel(key) return key and RESERVED[key:match("([^-]+)$")] or "Game" end

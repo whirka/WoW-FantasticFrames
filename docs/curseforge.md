@@ -41,7 +41,7 @@ Pick **Cyberpunk** (neon edges and circuit lines), **Steampunk** (brass, rivets,
 - **Two layouts:** *Wide*, with the chat and experience bar at the screen's edges, or *Compact*, with everything centred.
 - **A background across the bottom of the screen** if you want one: in the theme's colours, fading upward, or dark, at the opacity you like.
 - **Embellishments:** each theme's extra art around the frames. Turn it off for a cleaner look.
-- **Themed tooltips, buff frame and controller hints.**
+- **Themed tooltips, buff frame and controller hints.** With the minimap at the bottom, your buffs move into the empty top right corner.
 - **Names above heads** in the theme's font (from your next login).
 
 ## Controller (Gamepad UI)
@@ -51,13 +51,14 @@ Fantastic Frames keeps the game's own crossbar doing all the work, so every butt
 - The set you're using is drawn **large**, either side of the minimap: D-pad on the left, face buttons on the right.
 - The other sets (L2, L2+R2, R2) sit **small and dim** above it. Hold a trigger and that set becomes the large one.
 - Jump, Interact and Cancel show their own icons.
+- The button glyphs match your controller: PlayStation shapes, or Xbox or Nintendo letters. Picked from the controller plugged in, or chosen in the options.
 - The button hints in the top-left corner are redrawn in the theme and change as you hold the shoulders and triggers.
 
 Shapeshift and other shoulder + trigger wheels are drawn by the game and keep the game's look.
 
 ## Keyboard and mouse
 
-The same layout, with 12 buttons either side of the minimap. Bar 1 is the large set. Hold **Shift**, **Ctrl** or **Alt** with your usual bar keys to use those sets.
+The same layout, with 12 buttons either side of the minimap. Bar 1 is the large set. Hold **Shift**, **Ctrl** or **Alt** with your usual bar keys to use those sets. On a flight path or in a vehicle, an exit button on the minimap's top edge lands you at the next stop or gets you out. The game's menu buttons and bags sit in a themed frame in the bottom right corner, or can be hidden.
 
 ## Commands
 

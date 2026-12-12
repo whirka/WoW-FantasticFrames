@@ -185,7 +185,7 @@ describe("loading the addon", function()
 			end,
 			GetActiveDeviceID = function() return 1 end,
 			GetDeviceMappedState = function()
-				return { buttons = { [9] = env.l1held or false, [10] = false, [11] = env.l2held or false, [12] = false } }
+				return { labelStyle = env.padLabel, buttons = { [9] = env.l1held or false, [10] = false, [11] = env.l2held or false, [12] = false } }
 			end,
 		}
 	end
@@ -753,6 +753,145 @@ describe("loading the addon", function()
 		env.FantasticFramesDB.show.buffs = false
 		ns.Refresh()
 		assert.is_false(env.FantasticFramesBuffFrameBack:IsShown())
+		noErrors()
+	end)
+
+	it("draws the glyphs of the pad plugged in, or the one chosen", function()
+		addGamepad()
+		env.padLabel = "Shapes"
+		local ns = loadAll()
+		assert.equals("Shapes", ns.PadStyle())
+		env.padLabel = "Letters" -- (an Xbox pad plugged in)
+		tick(1.1)
+		assert.equals("Letters", ns.PadStyle())
+		env.padLabel = "Generic"
+		tick(1.1)
+		assert.equals("Letters", ns.PadStyle())
+		env.FantasticFramesDB.padGlyphs = "Reverse"
+		ns.Refresh()
+		assert.equals("Reverse", ns.PadStyle())
+		assert.truthy(ns.PadStyleStatus():find("Reverse"))
+		noErrors()
+	end)
+
+	it("moves the buffs to the top right while the minimap is at the bottom", function()
+		local points = {}
+		local function Placed(name, right, top)
+			local f = Holder(name, {}, {})
+			rawset(f, "GetRight", function() return right end)
+			rawset(f, "GetTop", function() return top end)
+			rawset(f, "GetLeft", function() return right - 100 end)
+			rawset(f, "GetBottom", function() return top - 40 end)
+			rawset(f, "GetEffectiveScale", function() return 1 end)
+			rawset(f, "SetPoint", function(_, ...) points[name] = { ... } end)
+			return f
+		end
+		env.BuffFrame = Placed("BuffFrame", 1700, 1000)
+		env.DebuffFrame = Placed("DebuffFrame", 1700, 900)
+		local ns = loadAll()
+		local a = ns.Layout.Anchor("buffs")
+		rawset(a, "GetRight", function() return 1900 end)
+		rawset(a, "GetTop", function() return 1060 end)
+		rawset(a, "GetLeft", function() return 1600 end)
+		rawset(a, "GetBottom", function() return 970 end)
+		rawset(a, "GetEffectiveScale", function() return 1 end)
+		tick(0.6)
+		assert.is_true(ns.MinimapMoved())
+		assert.same({ "TOPRIGHT", env.UIParent, "BOTTOMLEFT", 1900, 1060 }, points.BuffFrame)
+		assert.same({ "TOPRIGHT", env.UIParent, "BOTTOMLEFT", 1900, 960 }, points.DebuffFrame)
+		-- off: left where it is
+		points.BuffFrame = nil
+		env.FantasticFramesDB.buffsTopRight = false
+		rawset(a, "GetRight", function() return 1500 end)
+		tick(0.6)
+		assert.is_nil(points.BuffFrame)
+		assert.truthy(ns.Buffs.Status())
+		noErrors()
+	end)
+
+	it("themes, places or hides the game's menu bar", function()
+		local points, parents = {}, {}
+		local function Bar(name, right, top, width, children)
+			local f = Holder(name, {}, children)
+			rawset(f, "GetRight", function() return right end)
+			rawset(f, "GetTop", function() return top end)
+			rawset(f, "GetLeft", function() return right - width end)
+			rawset(f, "GetBottom", function() return top - 40 end)
+			rawset(f, "GetEffectiveScale", function() return 1 end)
+			rawset(f, "SetPoint", function(_, ...) points[name] = { ... } end)
+			rawset(f, "SetParent", function(_, parent) parents[name] = parent end)
+			return f
+		end
+		-- (the frames are bigger than their buttons: the panel fits the buttons)
+		env.MicroMenuContainer = Bar("MicroMenuContainer", 1900, 40, 300,
+			{ Holder("MicroMenu", {}, { Region("Button", 35, 1700, 30) }) })
+		env.BagsBar = Bar("BagsBar", 1900, 80, 200, { Region("Button", 75, 1850, 30) })
+		local ns = loadAll()
+		env.FantasticFramesDB.mode = "keyboard"
+		ns.Refresh()
+		local a = ns.Layout.Anchor("menu")
+		rawset(a, "GetRight", function() return 1880 end)
+		rawset(a, "GetBottom", function() return 50 end)
+		rawset(a, "GetLeft", function() return 1580 end)
+		rawset(a, "GetTop", function() return 100 end)
+		rawset(a, "GetEffectiveScale", function() return 1 end)
+		tick(0.6)
+		-- both moved by the same amount: the buttons' bottom right onto the anchor's
+		assert.same({ "TOPRIGHT", env.UIParent, "BOTTOMLEFT", 1900, 85 }, points.MicroMenuContainer)
+		assert.same({ "TOPRIGHT", env.UIParent, "BOTTOMLEFT", 1900, 125 }, points.BagsBar)
+		assert.is_true(env.FantasticFramesmenuBack:IsShown())
+		assert.same({ 1694, 1886, 81, -1 }, env.FantasticFramesmenuBack.ffBox)
+		-- controller mode: nothing (the Gamepad UI hides the menu itself)
+		env.FantasticFramesDB.mode = "gamepad"
+		ns.Refresh()
+		tick(0.6)
+		assert.is_false(env.FantasticFramesmenuBack:IsShown())
+		env.FantasticFramesDB.mode = "keyboard"
+		assert.truthy(ns.Buffs.Status():find("themed"))
+		-- the game's: no panel, not moved
+		env.FantasticFramesDB.menuBar = "game"
+		points.BagsBar = nil
+		ns.Refresh()
+		tick(0.6)
+		assert.is_false(env.FantasticFramesmenuBack:IsShown())
+		assert.is_nil(points.BagsBar)
+		-- hidden: into the hider
+		env.FantasticFramesDB.menuBar = "hidden"
+		ns.Refresh()
+		assert.equals(env.FantasticFramesHider, parents.MicroMenuContainer)
+		assert.equals(env.FantasticFramesHider, parents.BagsBar)
+		noErrors()
+	end)
+
+	it("shows an exit button on a flight in keyboard mode", function()
+		local landed = 0
+		env.UnitOnTaxi = function() return env.onTaxi or false end
+		env.TaxiRequestEarlyLanding = function() landed = landed + 1 end
+		local stanceParent
+		env.StanceBar = Stub("StanceBar")
+		rawset(env.StanceBar, "SetParent", function(_, parent) stanceParent = parent end)
+		local ns = loadAll()
+		env.FantasticFramesDB.mode = "keyboard"
+		ns.Refresh()
+		tick(0.6)
+		-- (the game's stance bar goes: ours replaces it)
+		assert.equals(env.FantasticFramesHider, stanceParent)
+		assert.is_false(env.FantasticFramesExitButton:IsShown())
+		env.onTaxi = true
+		tick(0.6)
+		assert.is_true(env.FantasticFramesExitButton:IsShown())
+		env.FantasticFramesExitButton:GetScript("OnClick")(env.FantasticFramesExitButton)
+		assert.equals(1, landed)
+		env.onTaxi = false
+		tick(0.6)
+		assert.is_false(env.FantasticFramesExitButton:IsShown())
+		-- not with a controller: the game's crossbar has its own
+		env.FantasticFramesDB.mode = "gamepad"
+		env.onTaxi = true
+		ns.Refresh()
+		tick(0.6)
+		assert.is_false(env.FantasticFramesExitButton:IsShown())
+		assert.truthy(ns.KeyBars.ExitStatus())
 		noErrors()
 	end)
 

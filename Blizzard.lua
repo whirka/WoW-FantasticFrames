@@ -25,6 +25,12 @@ local FRAMES = {
 }
 -- Keyboard mode only: the bars our keyboard bar replaces
 local KEYBOARD_BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
+-- Keyboard mode, while ours are shown: the game's stance and pet bars (a
+-- second row of forms showed beside ours, screenshot 2026-12-12)
+local STANCE_BARS = { "StanceBar", "StanceBarFrame" }
+local PET_BARS = { "PetActionBar", "PetActionBarFrame" }
+-- The menu buttons and bags bar, with db.menuBar "hidden"
+local MENU_BARS = { "MicroMenuContainer", "BagsBar", "MicroButtonAndBagsBar" }
 
 local hidden = {} -- [name] = true once moved into the hider
 
@@ -63,6 +69,15 @@ local function Wanted()
 	end
 	if db.hideBlizzard.actionbar and db.show.actionbar and ns.Mode() == "keyboard" then
 		for _, n in ipairs(KEYBOARD_BARS) do names[#names + 1] = n end
+		if db.show.stancebar then
+			for _, n in ipairs(STANCE_BARS) do names[#names + 1] = n end
+		end
+		if db.show.petbar then
+			for _, n in ipairs(PET_BARS) do names[#names + 1] = n end
+		end
+	end
+	if db.menuBar == "hidden" and ns.Mode() == "keyboard" then
+		for _, n in ipairs(MENU_BARS) do names[#names + 1] = n end
 	end
 	return names
 end

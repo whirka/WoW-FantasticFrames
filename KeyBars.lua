@@ -204,3 +204,85 @@ end)
 for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "ACTIONBAR_UPDATE_COOLDOWN" }) do
 	ns.On(e, function() KeyBars.Update() end)
 end
+
+-- Exit button ---------------------------------------------------------------------------
+-- The game's "leave vehicle" button lives on its main action bar, which the
+-- keyboard bar hides. So ours: shown on a flight path (a windrider, a
+-- gryphon...) or in a vehicle you can leave, on the minimap's top edge
+-- (the "exit" anchor). A plain button: landing early and leaving a vehicle
+-- aren't protected, so it works in combat too.
+
+local EXIT_SIZE = 34
+local EXIT_ICON = "Interface\\Vehicles\\UI-Vehicles-Button-Exit-Up"
+local exit
+local landing = false -- asked to land: dimmed until the flight ends
+
+local function OnTaxi() return ns.Yes(ns.Try(UnitOnTaxi, "player")) end
+
+local function CanLeave()
+	if OnTaxi() then return true end
+	return CanExitVehicle and ns.Yes(ns.Try(CanExitVehicle)) or false
+end
+
+function KeyBars.UpdateExit()
+	if not exit then return end
+	local want = ns.db.exitButton and ns.db.show.actionbar and ns.Mode() == "keyboard"
+	Layout.Anchor("exit").ffEnabled = want and true or false
+	local taxi = OnTaxi()
+	if not taxi then landing = false end
+	exit:SetShown(want and CanLeave())
+	exit.icon:SetDesaturated(landing)
+	exit.icon:SetAlpha(landing and 0.5 or 1)
+end
+
+local function BuildExit()
+	exit = CreateFrame("Button", "FantasticFramesExitButton", Layout.Anchor("exit"))
+	Slots.Decorate(exit, EXIT_SIZE, { alt = true })
+	exit:SetPoint("CENTER")
+	exit:SetFrameStrata("MEDIUM")
+	exit:SetFrameLevel(20)
+	exit.icon:SetTexture(EXIT_ICON)
+	-- (the game's own crop of that art: the round button without its edge)
+	exit.icon:SetTexCoord(0.140625, 0.859375, 0.140625, 0.859375)
+	exit.icon:Show()
+	exit:RegisterForClicks("AnyUp")
+	exit:SetScript("OnClick", function()
+		if OnTaxi() then
+			if TaxiRequestEarlyLanding then
+				TaxiRequestEarlyLanding()
+				landing = true
+			end
+		elseif VehicleExit then
+			VehicleExit()
+		end
+		KeyBars.UpdateExit()
+	end)
+	exit:SetScript("OnEnter", function(self)
+		if not GameTooltip then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		if OnTaxi() then
+			GameTooltip:SetText(landing and "Landing at the next stop" or "Land at the next stop")
+		else
+			GameTooltip:SetText("Leave the vehicle")
+		end
+		GameTooltip:Show()
+	end)
+	exit:SetScript("OnLeave", GameTooltip_Hide)
+	exit:Hide()
+end
+
+ns.OnLogin(BuildExit)
+ns.OnRefresh(function()
+	if not exit then return end
+	Slots.Restyle(exit)
+	KeyBars.UpdateExit()
+end)
+ns.Every(0.5, KeyBars.UpdateExit)
+for _, e in ipairs({ "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "VEHICLE_UPDATE", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "UPDATE_BONUS_ACTIONBAR" }) do
+	ns.On(e, KeyBars.UpdateExit)
+end
+
+function KeyBars.ExitStatus()
+	return ("exit button: %s (on a flight %s, can leave %s)"):format(exit and ns.Yes(exit:IsShown()) and "shown" or "hidden",
+		tostring(OnTaxi()), tostring(CanLeave()))
+end

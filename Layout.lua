@@ -27,6 +27,12 @@ Layout.DEFAULTS = {
 	chat = { "BOTTOMLEFT", "BOTTOMLEFT", 14, 14, 360, 208, "Chat" },
 	xpbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -14, 14, 280, 12, "Experience" },
 	legend = { "TOPLEFT", "TOPLEFT", 14, -14, 300, 110, "Controller hints" },
+	-- (the game's buffs are placed with their top right here: where its minimap was)
+	buffs = { "TOPRIGHT", "TOPRIGHT", -20, -20, 300, 90, "Buffs" },
+	-- (the game's menu buttons and bags bar, keyboard mode: above the experience bar)
+	menu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -14, 36, 300, 50, "Menu" },
+	-- (keyboard mode: leave a flight or vehicle, on the minimap's top edge)
+	exit = { "CENTER", "BOTTOM", 0, 168, 34, 34, "Exit" },
 }
 
 -- The compact layout (db.layout "compact"): the whole interface centred. The

@@ -51,6 +51,9 @@ read_globals = {
 	"RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "PowerBarColor", "AbbreviateNumbers",
 	"MAX_PLAYER_LEVEL", "GetMaxLevelForPlayerExpansion",
 
+	-- Flights and vehicles (the exit button)
+	"UnitOnTaxi", "TaxiRequestEarlyLanding", "CanExitVehicle", "VehicleExit",
+
 	-- Bindings, input, combat
 	"ClearOverrideBindings", "SetOverrideBindingClick", "GetBindingKey", "InCombatLockdown",
 	"IsKeyDown", "GetCVar", "GetCVarBool", "IsShiftKeyDown", "GetCursorInfo", "PlaceAction", "PickupAction", "GetTime",

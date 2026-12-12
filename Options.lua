@@ -160,6 +160,18 @@ Cycle("Small sets", "How visible the sets you're not using are.", ns.INACTIVE_AL
 Cycle("Controller hints", "The Gamepad UI's list of what the shoulder buttons and sticks do (top left). Themed: the same list, in the theme; it changes as the game's does. Move it with Move frames.",
 	ns.LEGENDS, function(v) return ({ themed = "Themed", game = "The game's", hidden = "Hidden" })[v] or v end,
 	function() return db().legend end, function(v) db().legend = v end)
+Cycle("Button glyphs", "The controller buttons drawn on the crossbar. Auto: the shapes or letters of the controller plugged in.",
+	ns.PAD_GLYPHS, function(v)
+		local names = { Shapes = "PlayStation", Letters = "Xbox", Reverse = "Nintendo" }
+		if v == "auto" then return "Auto (" .. names[ns.PadStyle()] .. ")" end
+		return names[v] or v
+	end,
+	function() return db().padGlyphs end, function(v) db().padGlyphs = v end)
+Cycle("Menu bar (keyboard)", "The game's menu buttons and bags (with a controller, the Gamepad UI hides them). Themed: in a frame in the theme, above the experience bar; move it with Move frames. Hidden: gone (your key bindings still open everything). Bringing them back from hidden needs a /reload.",
+	ns.MENU_BARS, function(v) return ({ themed = "Themed", game = "The game's", hidden = "Hidden" })[v] or v end,
+	function() return db().menuBar end, function(v) db().menuBar = v end)
+Check("Exit button (keyboard)", "Keyboard bar: a button to leave a flight path, a windrider or a vehicle, shown only while you're on one. Move it with Move frames.",
+	function() return db().exitButton end, function(v) db().exitButton = v end)
 Check("Shift / Ctrl / Alt use the small sets", "Keyboard bar: holding a modifier with your bar keys uses that set (bottom-left, bottom-right, right bars). This replaces other Shift / Ctrl / Alt bindings on those keys while the bar is shown.",
 	function() return db().bindModifierSets end, function(v) db().bindModifierSets = v end)
 
@@ -194,6 +206,8 @@ Heading("Size and position")
 Cycle("Layout", "Wide: the chat and the experience bar at the screen's edges. Compact: everything centred, the chat beside the action bar and the bottom background only as wide as the block. Switching puts the chat and the experience bar back in the layout's place.",
 	ns.LAYOUTS, function(v) return v == "compact" and "Compact (centred)" or "Wide (screen edges)" end,
 	function() return db().layout end, function(v) ns.SetLayout(v) end)
+Check("Buffs at the top right", "With the minimap at the bottom, your buffs and debuffs move into the empty top right corner. Move them with Move frames. Turning this off puts them back after a /reload.",
+	function() return db().buffsTopRight end, function(v) db().buffsTopRight = v end)
 Cycle("Scale", nil, ns.SCALES, function(v) return ("%d%%"):format(v * 100 + 0.5) end,
 	function() return db().scale end, function(v) db().scale = v end)
 local move = Button("Move frames", col.x, 130, "Shows a box for each frame: drag them, then click again (or close the options) to lock.",

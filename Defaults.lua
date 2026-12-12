@@ -43,6 +43,10 @@ ns.DEFAULTS = {
 	-- The Gamepad UI's button legend (top left): game | themed (our copy of
 	-- it, in the theme) | hidden
 	legend = "themed",
+	padGlyphs = "auto", -- auto (the pad plugged in) | Shapes (PlayStation) | Letters (Xbox) | Reverse (Nintendo)
+	buffsTopRight = true, -- the game's buffs and debuffs moved to the top right while the minimap is at the bottom
+	menuBar = "themed", -- themed | game | hidden: the game's menu buttons and bags bar (keyboard and mouse)
+	exitButton = true, -- keyboard mode: a button to leave a flight, a windrider or a vehicle
 
 	bottomBg = "none", -- none | theme | fade | dark: a band across the bottom of the screen
 	bottomAlpha = 0.7, -- its opacity
@@ -64,6 +68,8 @@ ns.UNIT_SHAPES = { "portrait", "bar" }
 ns.PARTY_SHAPES = { "bar", "grid" }
 ns.INACTIVE_ALPHAS = { 0.25, 0.35, 0.45, 0.6, 0.8 }
 ns.LAYOUTS = { "wide", "compact" }
+ns.PAD_GLYPHS = { "auto", "Shapes", "Letters", "Reverse" }
+ns.MENU_BARS = { "themed", "game", "hidden" }
 ns.LEGENDS ={ "themed", "game", "hidden" }
 ns.BOTTOM_BGS ={ "none", "theme", "fade", "dark" }
 ns.BOTTOM_ALPHAS = { 0.3, 0.5, 0.7, 0.85, 1 }

@@ -242,8 +242,9 @@ function Skin.SetBarColor(bar, r, g, b)
 end
 
 -- Controller glyphs ------------------------------------------------------------
--- Drawn with lines: filled arrows for the D-pad, outlined shapes for the
--- face buttons, in their PlayStation colours.
+-- Drawn with lines: filled arrows for the D-pad, and for the face buttons
+-- either outlined shapes in their PlayStation colours or a letter in a ring
+-- (Xbox, Nintendo), whichever the pad plugged in uses (ns.PadStyle).
 
 local GLYPH_COLOR = { triangle = "#40e0b0", circle = "#ff6878", cross = "#88b0ff", square = "#ff90dc" }
 
@@ -255,6 +256,15 @@ local function Line(g, size, x1, y1, x2, y2, color, thick)
 	l:SetEndPoint("BOTTOMLEFT", g, x2 * size, y2 * size)
 end
 
+local function Ring(g, size, radius, color, thick)
+	local n = 14
+	for i = 0, n - 1 do
+		local a1, a2 = i / n * 2 * math.pi, (i + 1) / n * 2 * math.pi
+		Line(g, size, 0.5 + math.cos(a1) * radius, 0.5 + math.sin(a1) * radius,
+			0.5 + math.cos(a2) * radius, 0.5 + math.sin(a2) * radius, color, thick)
+	end
+end
+
 local ROT = { up = 0, right = -90, down = 180, left = 90 }
 
 -- (x, y) in 0..1 turned round the centre by `deg`
@@ -264,10 +274,9 @@ local function Turn(x, y, deg)
 	return 0.5 + dx * math.cos(a) - dy * math.sin(a), 0.5 + dx * math.sin(a) + dy * math.cos(a)
 end
 
--- A frame of `size` px showing the glyph for `kind` (Logic.PadGlyph)
-function Skin.Glyph(parent, kind, size, dpadColor)
-	local g = CreateFrame("Frame", nil, parent)
-	g:SetSize(size, size)
+-- One drawing of `kind` in `style`, filling g
+local function DrawGlyph(g, kind, size, style, dpadColor)
+	local letter, letterColor = Logic.GlyphLetter(kind, style)
 	local color = GLYPH_COLOR[kind] or dpadColor or "#ffffff"
 	if ROT[kind] then
 		-- a filled arrow: horizontal strokes narrowing to the tip, turned
@@ -278,17 +287,21 @@ function Skin.Glyph(parent, kind, size, dpadColor)
 			local x2, y2 = Turn(0.5 + half, y, ROT[kind])
 			Line(g, size, x1, y1, x2, y2, color, 1.6)
 		end
+	elseif letter then
+		-- a letter in a ring of its colour
+		Ring(g, size, 0.46, letterColor, 1.2)
+		local text = g:CreateFontString(nil, "OVERLAY")
+		-- (the game's font: the letters are the pad's, not the theme's)
+		text:SetFont(STANDARD_TEXT_FONT, math.max(6, math.floor(size * 0.62)), "")
+		text:SetPoint("CENTER", 0.5, 0)
+		text:SetTextColor(Logic.Hex(letterColor))
+		text:SetText(letter)
 	elseif kind == "triangle" then
 		Line(g, size, 0.5, 0.85, 0.12, 0.2, color)
 		Line(g, size, 0.12, 0.2, 0.88, 0.2, color)
 		Line(g, size, 0.88, 0.2, 0.5, 0.85, color)
 	elseif kind == "circle" then
-		local n = 14
-		for i = 0, n - 1 do
-			local a1, a2 = i / n * 2 * math.pi, (i + 1) / n * 2 * math.pi
-			Line(g, size, 0.5 + math.cos(a1) * 0.36, 0.5 + math.sin(a1) * 0.36,
-				0.5 + math.cos(a2) * 0.36, 0.5 + math.sin(a2) * 0.36, color)
-		end
+		Ring(g, size, 0.36, color)
 	elseif kind == "cross" then
 		Line(g, size, 0.18, 0.18, 0.82, 0.82, color)
 		Line(g, size, 0.18, 0.82, 0.82, 0.18, color)
@@ -298,5 +311,38 @@ function Skin.Glyph(parent, kind, size, dpadColor)
 		Line(g, size, 0.8, 0.8, 0.2, 0.8, color)
 		Line(g, size, 0.2, 0.8, 0.2, 0.2, color)
 	end
+end
+
+local glyphs = setmetatable({}, { __mode = "k" }) -- every glyph made, to restyle
+
+-- Shows g's drawing in `style` (a Logic.PAD_STYLES name), made on first use
+function Skin.SetGlyphStyle(g, style)
+	-- (the D-pad looks the same in every style)
+	local key = ROT[g.ffKind] and "dpad" or style
+	if g.ffStyle == key then return end
+	g.ffStyle = key
+	for k, child in pairs(g.ffDrawn) do child:SetShown(k == key) end
+	if not g.ffDrawn[key] then
+		local child = CreateFrame("Frame", nil, g)
+		child:SetAllPoints()
+		DrawGlyph(child, g.ffKind, g.ffSize, style, g.ffDpadColor)
+		g.ffDrawn[key] = child
+	end
+end
+
+-- A frame of `size` px showing the glyph for `kind` (Logic.PadGlyph), in
+-- the pad's style
+function Skin.Glyph(parent, kind, size, dpadColor)
+	local g = CreateFrame("Frame", nil, parent)
+	g:SetSize(size, size)
+	g.ffKind, g.ffSize, g.ffDpadColor, g.ffDrawn = kind, size, dpadColor, {}
+	glyphs[g] = true
+	Skin.SetGlyphStyle(g, ns.PadStyle and ns.PadStyle() or "Shapes")
 	return g
+end
+
+-- Every glyph to the style in use (when the pad or the setting changes)
+function Skin.RestyleGlyphs()
+	local style = ns.PadStyle()
+	for g in pairs(glyphs) do Skin.SetGlyphStyle(g, style) end
 end

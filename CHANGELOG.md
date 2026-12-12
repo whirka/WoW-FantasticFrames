@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9-beta
+
+- The crossbar's button glyphs match your controller: PlayStation shapes, Xbox letters or Nintendo letters, picked from the controller plugged in. You can also choose one under Options > Action bar.
+- Keyboard and mouse: an exit button on the minimap's top edge while you're on a flight path (windrider, gryphon...) or in a vehicle. Click it to land at the next stop or leave the vehicle. It takes the theme's look, and Move frames can drag it.
+- Keyboard and mouse: the game's menu buttons and bags sit in a themed frame in the bottom right corner, above the experience bar. Move frames can drag them, and Options > Action bar can hide them or leave them as the game draws them.
+- Keyboard and mouse: the game's own stance bar (and pet bar) no longer shows beside ours.
+- With the minimap at the bottom, your buffs and debuffs move into the empty top right corner. Drag them with Move frames, or turn it off under Options > Size and position.
+
 ## 0.1.8-beta
 
 - An in-combat marker on your frame and the target's while either is in combat: a burst beating like a heart on the portrait's top corner, and the frame's edge pulsing red with it. Can be turned off under Options > Show.

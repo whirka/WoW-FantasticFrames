@@ -177,6 +177,8 @@ function ns.Status()
 	if ns.Legend then ns.Print(ns.Legend.Status()) end
 	if ns.ClassBars then ns.Print(ns.ClassBars.Status()) end
 	if ns.Buffs then ns.Print(ns.Buffs.Status()) end
+	ns.Print(ns.PadStyleStatus())
+	if ns.KeyBars and ns.KeyBars.ExitStatus then ns.Print(ns.KeyBars.ExitStatus()) end
 	ns.Print("minimap %s. Hidden game frames: %s.", ns.MinimapMoved() and "moved" or "not moved",
 		(function()
 			local names = {}

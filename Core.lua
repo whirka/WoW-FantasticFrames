@@ -184,6 +184,50 @@ function ns.Mode()
 	return Logic.ResolveMode(ns.db.mode, ns.GamepadAvailable())
 end
 
+-- Controller glyphs: the pad's style -------------------------------------------------
+
+-- The style the game itself uses for the pad plugged in ("Shapes",
+-- "Letters", "Reverse" or "Generic"), from what its own prompts use, else
+-- from the active pad; nil without one
+local detectedPad, padMethod = nil, "none"
+local function DetectPadStyle()
+	local manager = _G.InputDeviceIconSetManager
+	if manager and manager.GetActiveInputDeviceIconSet then
+		local ok, style = pcall(manager.GetActiveInputDeviceIconSet, manager)
+		style = ok and ns.Plain(style)
+		if style == "Shapes" or style == "Letters" or style == "Reverse" then return style, "game prompts" end
+	end
+	if C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState then
+		local id = ns.Plain(ns.Try(C_GamePad.GetActiveDeviceID))
+		local state = id and ns.Try(C_GamePad.GetDeviceMappedState, id)
+		if type(state) == "table" then
+			local style = ns.Plain(state.labelStyle)
+			if type(style) == "string" then return style, "pad" end
+		end
+	end
+	return nil, "none"
+end
+
+-- The glyph style to draw: the setting, else the pad's (Logic.PadStyle)
+function ns.PadStyle()
+	return Logic.PadStyle(ns.db and ns.db.padGlyphs, detectedPad)
+end
+
+function ns.PadStyleStatus()
+	return ("button glyphs: %s (setting %s, pad says %s, from %s)"):format(ns.PadStyle(),
+		tostring(ns.db.padGlyphs), tostring(detectedPad), padMethod)
+end
+
+local function WatchPad()
+	local before = ns.PadStyle()
+	detectedPad, padMethod = DetectPadStyle()
+	if ns.PadStyle() ~= before and ns.Skin then ns.Skin.RestyleGlyphs() end
+end
+ns.OnLogin(WatchPad)
+ns.Every(1, WatchPad)
+-- (the setting changed: every glyph to the new style)
+ns.OnRefresh(function() if ns.Skin then ns.Skin.RestyleGlyphs() end end)
+
 -- Themes -------------------------------------------------------------------------------
 
 -- Said once per session, on the first theme switch that needs it
